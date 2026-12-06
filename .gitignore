@@ -1,9 +1,31 @@
-node_modules/
-dist/
+# Raw datasets
+data/raw/*
+!data/raw/.gitkeep
+
+# Generated workflow results
+data/runs/*
+!data/runs/.gitkeep
+
+# Environment variables and API keys
 .env
 .env.*
 !.env.example
-notes.txt
+
+# Python
 .venv/
+venv/
 __pycache__/
-results/prototype/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Node.js
+node_modules/
+dist/
+.vite/
+
+# IDE and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
