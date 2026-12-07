@@ -44,9 +44,47 @@ smolagents with Gemini as the initial LLM provider. The frontend uses React,
 TypeScript, Vite, Tailwind CSS, and Recharts. Server-Sent Events carry progress
 updates, and the local filesystem stores datasets and run artifacts.
 
+## Run the Task 1 prototype
+
+Use the repository root for these commands. For a fresh setup, create
+the virtual environment and install the dependencies.
+
+```bash
+python3 -m venv backend/.venv
+backend/.venv/bin/python -m pip install -r backend/requirements.txt
+```
+
+Copy `.env.example` to `backend/.env` if it does not already exist, then set
+`GEMINI_API_KEY` there. Keep the existing environment if it is already set up.
+Environment variables take precedence over `backend/.env`, with a root
+`.env` as a fallback. Check your project's active model quota in
+[Google AI Studio](https://aistudio.google.com/rate-limit).
+
+```bash
+# Display the demo plan.
+backend/.venv/bin/python -m backend.prototype
+
+# Approve the plan and run the live Gemini demo.
+backend/.venv/bin/python -m backend.prototype --approve
+
+# Run the offline tests with scripted model responses.
+backend/.venv/bin/python -m unittest discover -s tests -v
+```
+
+The demo should finish with `Main agent result: 3, 2`. Its printed audit path
+points to a JSONL file in `results/prototype/` containing agent identities,
+model messages, tool schemas, responses or failure metadata, and call
+durations. API key headers are outside the audit log.
+
+The CLI and approval flag are in `backend/prototype.py`. The two agents and
+delegation checks are in `backend/agents/prototype.py`. The provider adapter
+and audit logging are in `backend/models/prototype_model.py`. The standalone
+word-count function is in `backend/tools/prototype_tools.py`.
+
 ## Project status
 
-The architecture is approved and initial backend setup files are in place.
-The agent prototype and application are pending. See the
-[approved architecture](docs/architecture.md), [project proposal](docs/project-proposal.md),
-and [course requirements](docs/project-requirements.md) for details.
+Task 1 verifies sequential delegation and model-call logging with two agents
+and synthetic text. The dataset workflow, remaining agents, and web
+application are planned. See the [approved architecture](docs/architecture.md),
+[project proposal](docs/project-proposal.md), and
+[course requirements](docs/project-requirements.md) for details.

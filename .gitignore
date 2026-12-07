@@ -5,6 +5,7 @@ data/raw/*
 # Generated workflow results
 data/runs/*
 !data/runs/.gitkeep
+results/prototype/
 
 # Environment variables and API keys
 .env
