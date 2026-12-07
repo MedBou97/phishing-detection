@@ -81,10 +81,56 @@ delegation checks are in `backend/agents/prototype.py`. The provider adapter
 and audit logging are in `backend/models/prototype_model.py`. The standalone
 word-count function is in `backend/tools/prototype_tools.py`.
 
+## Inspect the dataset and create the holdout
+
+With the PhiUSIIL CSV in `data/raw/` and the backend dependencies installed,
+run from the repository root.
+
+```bash
+backend/.venv/bin/python -m backend.dataset
+backend/.venv/bin/python -m unittest discover -s tests -v
+```
+
+The command writes `inspection.json` and `split.csv` under
+`data/runs/phiusiil-seed-42/`. The report records the source SHA-256, schema
+and class counts, filtering counts, feature policy, and split settings.
+`split.csv` stores the zero-based source record index after the header and its
+partition. Use it with the matching source fingerprint. To reproduce the run
+in a new directory, pass `--output data/runs/phiusiil-repeat`.
+
+The tool filters rows with invalid labels, unusable URLs, or malformed
+numeric training features. Blank numeric values are counted for later
+training-only imputation. It excludes conflicting labels for the same valid
+URL and keeps the first valid row for each remaining duplicate URL. These
+decisions affect the split manifest. The source CSV is read-only.
+
+The holdout uses the first fold of a seeded, stratified five-fold split
+grouped by parsed hostname. Hostname grouping folds case, a trailing dot,
+and the `www.` prefix. This keeps rows sharing that hostname together,
+including HTTP and HTTPS variants. Different subdomains may still appear
+in different partitions. Preserve the saved holdout across experiments.
+
+### Feature eligibility
+
+The starting allowlist contains 44 numeric fields describing the individual
+URL or page. The source label is the target. Filename, URL, domain, TLD, and
+title are excluded from the model inputs. The URL provides hostname groups.
+
+- `TLDLegitimateProb` explicitly represents legitimacy. `URLSimilarityIndex`
+  and `URLCharProb` are withheld until their reference data and any
+  corpus-level statistics can be shown to be independent of the holdout.
+- `CharContinuationRate`, `DomainTitleMatchScore`, and `URLTitleMatchScore`
+  are also withheld from this conservative baseline pending a derivation
+  audit. Their exclusion reflects uncertainty about feature provenance.
+
+UCI describes the dataset and identifies several supplied derived fields.
+[UCI PhiUSIIL feature documentation](https://archive.ics.uci.edu/dataset/967/phiusiil+phishing+url+dataset)
+
 ## Project status
 
-Task 1 verifies sequential delegation and model-call logging with two agents
-and synthetic text. The dataset workflow, remaining agents, and web
-application are planned. See the [approved architecture](docs/architecture.md),
+Task 1 verifies sequential delegation and model-call logging with two agents.
+Task 2 inspects the local dataset and creates a reproducible holdout. Feature
+preprocessing, model training, the remaining agents, and the web application
+are planned. See the [approved architecture](docs/architecture.md),
 [project proposal](docs/project-proposal.md), and
 [course requirements](docs/project-requirements.md) for details.
