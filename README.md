@@ -152,11 +152,30 @@ change the proposal threshold. For training-size experiments, refit the same
 preprocessing and detector on each training subset and reuse the fixed
 holdout row IDs.
 
+## Train and compare the three classifiers
+
+```bash
+backend/.venv/bin/python -m backend.model_comparison
+backend/.venv/bin/python -m unittest discover -s tests -v
+```
+
+The baseline fits Gaussian Naive Bayes, a Decision Tree, and Linear SVM on all
+prepared training rows. Each model predicts the same holdout. The evaluation
+uses phishing (label `0`) as the positive class. Confusion matrices are ordered
+legitimate, then phishing, for both actual rows and predicted columns.
+
+The command saves `metrics.csv`, `predictions.csv`, and `comparison.json` in
+`data/runs/phiusiil-baseline/`. Use `--output` to save a repeat separately.
+Runtime measures fit plus prediction. Peak RSS is measured in a fresh
+per-model process on Linux or macOS and includes Python, loaded data, and
+the model. Training size, parameter sweeps, and outlier comparisons are
+separate experiments.
+
 ## Project status
 
 Task 1 verifies sequential delegation and model-call logging with two agents.
 Task 2 creates a reproducible holdout. Task 3 prepares features and proposes
-training outliers for approval. Model training, the remaining agents, and
+training outliers for approval. Task 4 compares the three baseline classifiers. The remaining agents and
 the web application are planned. See the [approved architecture](docs/architecture.md),
 [project proposal](docs/project-proposal.md), and
 [course requirements](docs/project-requirements.md) for details.
