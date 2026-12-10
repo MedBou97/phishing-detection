@@ -55,14 +55,14 @@ def fit_and_predict(
     }
 
 # a function that wraps the fit_and_predict function and measures the peak memory usage of the process
-def benchmark_model(model_name: str, features_path: Path) -> tuple[np.ndarray, dict]:
+def benchmark_model(model_name: str, features_path: Path, parameters: dict | None = None) -> tuple[np.ndarray, dict]:
     """Run one fit in a fresh worker and measure peak process RSS."""
     # load the features and labels from the .npz file that was created by the preprocessing tools
     with np.load(features_path, allow_pickle=False) as data:
         train_features = data["train_features"]
         train_labels = data["train_labels"]
         holdout_features = data["holdout_features"]
-    predictions, report = fit_and_predict(model_name, train_features, train_labels, holdout_features)
+    predictions, report = fit_and_predict(model_name, train_features, train_labels, holdout_features, parameters)
     # measure the max memory usage of the process in MiB. On macOS, resource.getrusage returns bytes, while on Linux it returns KiB.
     peak_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     # macOS reports bytes, Linux reports KiB. I m using Linux here with WSL

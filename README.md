@@ -171,11 +171,34 @@ per-model process on Linux or macOS and includes Python, loaded data, and
 the model. Training size, parameter sweeps, and outlier comparisons are
 separate experiments.
 
+## Run the seven-agent workflow
+
+```bash
+backend/.venv/bin/python -m backend.run_workflow \
+  'Compare all three models on 10 percent of training and ask before excluding outliers.'
+```
+
+The main agent presents a plan with the training percentage, model parameters
+and outlier policy. Type `yes` to approve it. If it proposes outlier exclusion,
+the run pauses for a separate decision. Declining exclusion keeps every selected
+training row. Enter a follow-up such as `Set the Decision Tree maximum depth
+to 4` after a completed run. It asks for fresh approval and can reuse the
+prepared features when the source and training percentage match.
+
+Each run writes `workflow.json`, `events.jsonl`, `llm.jsonl`, and the available
+stage artifacts to a new directory under `data/runs/`. The event log records
+delegations, timings, reports, explicit reviews, and approval decisions.
+The Gemini rate defaults to 12 requests per minute across the seven agents.
+Override it with `LLM_REQUESTS_PER_MINUTE` based on your project's quota.
+Logged model-call wall times include provider pacing. Keep the CLI open while
+it waits for input. Saved reports and events are readable after the CLI exits.
+
 ## Project status
 
 Task 1 verifies sequential delegation and model-call logging with two agents.
 Task 2 creates a reproducible holdout. Task 3 prepares features and proposes
-training outliers for approval. Task 4 compares the three baseline classifiers. The remaining agents and
-the web application are planned. See the [approved architecture](docs/architecture.md),
+training outliers for approval. Task 4 compares the three baseline classifiers.
+Task 5 connects the tools to the seven-agent CLI workflow. The API and web
+application are planned. See the [approved architecture](docs/architecture.md),
 [project proposal](docs/project-proposal.md), and
 [course requirements](docs/project-requirements.md) for details.

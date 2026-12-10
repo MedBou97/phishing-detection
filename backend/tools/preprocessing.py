@@ -45,10 +45,7 @@ def load_partitions(source: Path, split_dir: Path) -> tuple[pd.DataFrame, pd.Dat
 
     partitions = {}
     for partition in ("train", "holdout"):
-        ids = assignments.loc[assignments["partition"].eq(partition), "source_row"]
-        rows = frame.loc[ids, [*TRAINING_FEATURES, "label"]]
-        rows = rows.apply(lambda column: pd.to_numeric(column.str.strip().replace("", np.nan)))
-        rows.index.name = "source_row"
+        rows = select_partition(frame, assignments, partition)
         if (
             len(rows) != report["split"][f"{partition}_rows"]
             or class_counts(rows["label"]) != report["split"][f"{partition}_class_counts"]
@@ -63,6 +60,15 @@ def load_partitions(source: Path, split_dir: Path) -> tuple[pd.DataFrame, pd.Dat
         "split_seed": report["split"]["seed"],
         "positive_label": report["positive_label"],
     }
+
+
+def select_partition(frame: pd.DataFrame, assignments: pd.DataFrame, partition: str) -> pd.DataFrame:
+    """Resolve split IDs and convert the approved numeric columns."""
+    ids = assignments.loc[assignments["partition"].eq(partition), "source_row"]
+    rows = frame.loc[ids, [*TRAINING_FEATURES, "label"]]
+    rows = rows.apply(lambda column: pd.to_numeric(column.str.strip().replace("", np.nan)))
+    rows.index.name = "source_row"
+    return rows
 
 
 def prepare_features(train: pd.DataFrame, holdout: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:

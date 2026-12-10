@@ -81,7 +81,13 @@ def read_source(path: Path) -> tuple[pd.DataFrame, str]:
 def inspect_and_split(path: Path, seed: int = 42) -> tuple[pd.DataFrame, dict]:
     """Return clean row assignments and an audit summary for one CSV snapshot."""
     frame, source_digest = read_source(path)
+    return split_source(frame, source_digest, path.name, seed)
 
+
+def split_source(
+    frame: pd.DataFrame, source_digest: str, source_name: str, seed: int = 42,
+) -> tuple[pd.DataFrame, dict]:
+    """Filter and split a dataset snapshot already loaded by transformation."""
     # get all url values and normalize them to hostnames, also get the labels and check if they are valid
     urls = frame["URL"].str.strip()
     hosts = urls.map(normalized_hostname)
@@ -125,7 +131,7 @@ def inspect_and_split(path: Path, seed: int = 42) -> tuple[pd.DataFrame, dict]:
     assignments.loc[holdout.index] = "holdout"
     assignments.index.name = "source_row"
     summary = {
-        "source_file": path.name,
+        "source_file": source_name,
         "source_sha256": source_digest,
         "source_rows": len(frame),
         "source_feature_columns": len(frame.columns) - 2,  # Label and FILENAME are outside the UCI count.

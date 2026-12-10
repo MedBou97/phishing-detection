@@ -11,7 +11,7 @@ from smolagents import Model, OpenAIModel
 from smolagents.models import REMOVE_PARAMETER, get_tool_json_schema
 
 
-def load_provider() -> OpenAIModel:
+def load_provider(*, requests_per_minute: float | None = None) -> OpenAIModel:
     backend = Path(__file__).resolve().parents[1]
     load_dotenv(backend / ".env")
     load_dotenv(backend.parent / ".env")
@@ -31,6 +31,12 @@ def load_provider() -> OpenAIModel:
     else:
         raise ValueError(f"Unsupported LLM_PROVIDER: {provider}")
 
+    configured_rate = os.getenv("LLM_REQUESTS_PER_MINUTE")
+    if configured_rate:
+        requests_per_minute = float(configured_rate)
+        if not 0 < requests_per_minute <= 600:
+            raise ValueError("LLM_REQUESTS_PER_MINUTE must be greater than 0 and at most 600.")
+
     # Disable library retries so each generation corresponds to one API attempt.
     return OpenAIModel(
         model_id=model,
@@ -38,6 +44,7 @@ def load_provider() -> OpenAIModel:
         api_key=key,
         client_kwargs={"max_retries": 0, "timeout": 45.0},
         retry=False,
+        requests_per_minute=requests_per_minute,
         stop=REMOVE_PARAMETER,
     )
 
