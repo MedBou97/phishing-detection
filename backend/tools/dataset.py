@@ -64,8 +64,8 @@ def class_counts(labels: pd.Series) -> dict[str, int]:
     }
 
 
-def inspect_and_split(path: Path, seed: int = 42) -> tuple[pd.DataFrame, dict]:
-    """Return clean row assignments and an audit summary for one CSV snapshot."""
+def read_source(path: Path) -> tuple[pd.DataFrame, str]:
+    """Load one CSV snapshot, validate its schema, and fingerprint it."""
     source = path.read_bytes() # Read the CSV file as bytes to compute its SHA256 hash.
     source_digest = sha256(source).hexdigest() # compute the hash to ensure the integrity of the dataset
     # Read the CSV file into a pandas DataFrame, treating all columns as strings and preventing default NA values from being interpreted as NaN.
@@ -74,6 +74,13 @@ def inspect_and_split(path: Path, seed: int = 42) -> tuple[pd.DataFrame, dict]:
     unexpected = set(frame.columns).difference(EXPECTED_FIELDS)
     if missing or unexpected:
         raise ValueError(f"PhiUSIIL schema mismatch. Missing: {sorted(missing)}. Unexpected: {sorted(unexpected)}.")
+
+    return frame, source_digest
+
+
+def inspect_and_split(path: Path, seed: int = 42) -> tuple[pd.DataFrame, dict]:
+    """Return clean row assignments and an audit summary for one CSV snapshot."""
+    frame, source_digest = read_source(path)
 
     # get all url values and normalize them to hostnames, also get the labels and check if they are valid
     urls = frame["URL"].str.strip()

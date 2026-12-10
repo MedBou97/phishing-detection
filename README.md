@@ -126,11 +126,37 @@ title are excluded from the model inputs. The URL provides hostname groups.
 UCI describes the dataset and identifies several supplied derived fields.
 [UCI PhiUSIIL feature documentation](https://archive.ics.uci.edu/dataset/967/phiusiil+phishing+url+dataset)
 
+## Prepare features and propose outliers
+
+```bash
+backend/.venv/bin/python -m backend.preprocessing
+backend/.venv/bin/python -m unittest discover -s tests -v
+```
+
+The command verifies the CSV fingerprint against the saved split. It fits
+median imputation and standard scaling on training rows and uses those same
+parameters to transform the holdout. A seeded Isolation Forest then proposes
+training outliers at a default contamination of 1%. This is a review threshold.
+An unusual row can still be a valid example, so review counts by class before
+approving any exclusion.
+
+Artifacts are saved under `data/runs/phiusiil-prepared/`. The `features.npz`
+arrays contain both complete partitions, their labels, and source row IDs.
+`outlier_proposal.csv` contains one proposal flag per training row.
+`preparation.json` records the method, parameters, source and split
+fingerprints, and proposed counts by class. The proposal only records flags.
+Applying it requires explicit approval in the future workflow.
+
+Use `--output` to choose a new output directory and `--contamination` to
+change the proposal threshold. For training-size experiments, refit the same
+preprocessing and detector on each training subset and reuse the fixed
+holdout row IDs.
+
 ## Project status
 
 Task 1 verifies sequential delegation and model-call logging with two agents.
-Task 2 inspects the local dataset and creates a reproducible holdout. Feature
-preprocessing, model training, the remaining agents, and the web application
-are planned. See the [approved architecture](docs/architecture.md),
+Task 2 creates a reproducible holdout. Task 3 prepares features and proposes
+training outliers for approval. Model training, the remaining agents, and
+the web application are planned. See the [approved architecture](docs/architecture.md),
 [project proposal](docs/project-proposal.md), and
 [course requirements](docs/project-requirements.md) for details.
