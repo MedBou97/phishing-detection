@@ -1,8 +1,8 @@
 """Prepare model inputs and propose training outliers for human review."""
 
+import json
 from hashlib import sha256
 from io import BytesIO
-import json
 from pathlib import Path
 
 import numpy as np
@@ -18,7 +18,9 @@ OUTLIER_TREES = 64
 OUTLIER_MAX_SAMPLES = 256
 
 
-def load_partitions(source: Path, split_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
+def load_partitions(
+    source: Path, split_dir: Path
+) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
     """Resolve saved row IDs against the exact CSV snapshot from Task 2."""
 
     # load the split inspection report produced by task 2 from the split dir
@@ -41,41 +43,56 @@ def load_partitions(source: Path, split_dir: Path) -> tuple[pd.DataFrame, pd.Dat
         or not row_ids.between(0, len(frame) - 1).all()
         or set(assignments["partition"]) != {"train", "holdout"}
     ):
-        raise ValueError("The split contains duplicate, out-of-range, or invalid assignments.")
+        raise ValueError(
+            "The split contains duplicate, out-of-range, or invalid assignments."
+        )
 
     partitions = {}
     for partition in ("train", "holdout"):
         rows = select_partition(frame, assignments, partition)
         if (
             len(rows) != report["split"][f"{partition}_rows"]
-            or class_counts(rows["label"]) != report["split"][f"{partition}_class_counts"]
+            or class_counts(rows["label"])
+            != report["split"][f"{partition}_class_counts"]
             or not rows["label"].isin((0, 1)).all()
         ):
-            raise ValueError(f"The {partition} assignments do not match the saved inspection counts.")
+            raise ValueError(
+                f"The {partition} assignments do not match the saved inspection counts."
+            )
         partitions[partition] = rows
 
-    return partitions["train"], partitions["holdout"], {
-        "source_sha256": source_digest,
-        "split_sha256": sha256(split_bytes).hexdigest(),
-        "split_seed": report["split"]["seed"],
-        "positive_label": report["positive_label"],
-    }
+    return (
+        partitions["train"],
+        partitions["holdout"],
+        {
+            "source_sha256": source_digest,
+            "split_sha256": sha256(split_bytes).hexdigest(),
+            "split_seed": report["split"]["seed"],
+            "positive_label": report["positive_label"],
+        },
+    )
 
 
-def select_partition(frame: pd.DataFrame, assignments: pd.DataFrame, partition: str) -> pd.DataFrame:
+def select_partition(
+    frame: pd.DataFrame, assignments: pd.DataFrame, partition: str
+) -> pd.DataFrame:
     """
-        takes the original frame, the assignments DataFrame that holds the partition information,
-        and the partition name return the rows of the original frame that belong to the specified
-        partition (train or holdout)
+    takes the original frame, the assignments DataFrame that holds the partition information,
+    and the partition name return the rows of the original frame that belong to the specified
+    partition (train or holdout)
     """
     ids = assignments.loc[assignments["partition"].eq(partition), "source_row"]
     rows = frame.loc[ids, [*TRAINING_FEATURES, "label"]]
-    rows = rows.apply(lambda column: pd.to_numeric(column.str.strip().replace("", np.nan)))
+    rows = rows.apply(
+        lambda column: pd.to_numeric(column.str.strip().replace("", np.nan))
+    )
     rows.index.name = "source_row"
     return rows
 
 
-def prepare_features(train: pd.DataFrame, holdout: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+def prepare_features(
+    train: pd.DataFrame, holdout: pd.DataFrame
+) -> tuple[np.ndarray, np.ndarray]:
     """Fit median imputation and standard scaling on training features only."""
     # Fill missing values with the median and scale features using StandardScaler. (x - mean) / std
     columns = list(TRAINING_FEATURES)
@@ -89,7 +106,10 @@ def prepare_features(train: pd.DataFrame, holdout: pd.DataFrame) -> tuple[np.nda
 
 
 def propose_outliers(
-    train_features: np.ndarray, *, seed: int = 42, contamination: float = 0.01,
+    train_features: np.ndarray,
+    *,
+    seed: int = 42,
+    contamination: float = 0.01,
 ) -> np.ndarray:
     """Return a boolean proposal aligned with training rows, without filtering."""
     # use the Isolation Forest algorithm to propose outliers for human review.

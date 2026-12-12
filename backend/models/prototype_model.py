@@ -1,8 +1,8 @@
 """Provider configuration and local audit logging for the prototype."""
 
-from datetime import datetime, timezone
 import json
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 from time import perf_counter
 
@@ -35,7 +35,9 @@ def load_provider(*, requests_per_minute: float | None = None) -> OpenAIModel:
     if configured_rate:
         requests_per_minute = float(configured_rate)
         if not 0 < requests_per_minute <= 600:
-            raise ValueError("LLM_REQUESTS_PER_MINUTE must be greater than 0 and at most 600.")
+            raise ValueError(
+                "LLM_REQUESTS_PER_MINUTE must be greater than 0 and at most 600."
+            )
 
     # Disable library retries so each generation corresponds to one API attempt.
     return OpenAIModel(
@@ -82,7 +84,9 @@ class AuditedModel(Model):
                 "type": type(error).__name__,
                 "status": getattr(error, "status_code", None),
             }
-            raise RuntimeError(f"{self.agent} model call failed: {entry['error']}") from None
+            raise RuntimeError(
+                f"{self.agent} model call failed: {entry['error']}"
+            ) from None
         else:
             entry["response"] = response.dict()
         finally:

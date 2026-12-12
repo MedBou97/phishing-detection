@@ -15,7 +15,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--csv", type=Path, default=DEFAULT_SOURCE)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--output", type=Path, help="New directory for the inspection artifacts.")
+    parser.add_argument(
+        "--output", type=Path, help="New directory for the inspection artifacts."
+    )
     args = parser.parse_args()
     output = args.output or ROOT / "data" / "runs" / f"phiusiil-seed-{args.seed}"
     if output.exists() or output.is_symlink():
@@ -28,7 +30,9 @@ def main() -> None:
             staging = Path(temporary) / "dataset"
             staging.mkdir()
             assignments.to_csv(staging / "split.csv", index=False)
-            (staging / "inspection.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+            (staging / "inspection.json").write_text(
+                json.dumps(summary, indent=2) + "\n", encoding="utf-8"
+            )
             staging.rename(output)
     except (OSError, ValueError) as error:
         parser.exit(1, f"Dataset inspection failed: {error}\n")

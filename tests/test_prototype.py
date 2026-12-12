@@ -1,11 +1,11 @@
 """Offline tests for real smolagents instances with scripted model replies."""
 
-from contextlib import redirect_stdout
 import io
 import json
+import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 
 from smolagents import Model
 from smolagents.models import ChatMessage
@@ -39,37 +39,82 @@ class PrototypeTests(unittest.TestCase):
         self.assertEqual(word_count(""), 0)
 
     def test_sequential_delegation_and_audit(self):
-        model = ScriptedModel([
-            [reply("1", "delegate_word_count", sample_id="first", instruction="Count first.")],
-            [reply("2", "count_words", text="red green blue")],
-            [reply("3", "final_answer", answer="3")],
-            [reply("4", "delegate_word_count", sample_id="second", instruction="Count second.")],
-            [reply("5", "count_words", text="quiet morning")],
-            [reply("6", "final_answer", answer="2")],
-            [reply("7", "final_answer", answer="3, 2")],
-        ])
-        with TemporaryDirectory() as directory, redirect_stdout(io.StringIO()) as output:
+        model = ScriptedModel(
+            [
+                [
+                    reply(
+                        "1",
+                        "delegate_word_count",
+                        sample_id="first",
+                        instruction="Count first.",
+                    )
+                ],
+                [reply("2", "count_words", text="red green blue")],
+                [reply("3", "final_answer", answer="3")],
+                [
+                    reply(
+                        "4",
+                        "delegate_word_count",
+                        sample_id="second",
+                        instruction="Count second.",
+                    )
+                ],
+                [reply("5", "count_words", text="quiet morning")],
+                [reply("6", "final_answer", answer="2")],
+                [reply("7", "final_answer", answer="3, 2")],
+            ]
+        )
+        with (
+            TemporaryDirectory() as directory,
+            redirect_stdout(io.StringIO()) as output,
+        ):
             log = Path(directory) / "run.jsonl"
             self.assertEqual(run_prototype(model, log), "3, 2")
             entries = [json.loads(line) for line in log.read_text().splitlines()]
         self.assertEqual(
             [entry["agent"] for entry in entries],
-            ["main_agent", "word_count_agent", "word_count_agent",
-             "main_agent", "word_count_agent", "word_count_agent", "main_agent"],
+            [
+                "main_agent",
+                "word_count_agent",
+                "word_count_agent",
+                "main_agent",
+                "word_count_agent",
+                "word_count_agent",
+                "main_agent",
+            ],
         )
         self.assertIn("first: count=3", json.dumps(entries[3]["request"]))
         self.assertIn("second: count=2", json.dumps(entries[-1]["request"]))
-        self.assertTrue(all(entry["duration_seconds"] >= 0 and entry["response"] for entry in entries))
+        self.assertTrue(
+            all(
+                entry["duration_seconds"] >= 0 and entry["response"]
+                for entry in entries
+            )
+        )
         self.assertLess(
             output.getvalue().index("Received first: count=3"),
             output.getvalue().index("Starting second delegation"),
         )
 
     def test_multiple_tool_calls_are_rejected_and_logged(self):
-        model = ScriptedModel([[
-            reply("1", "delegate_word_count", sample_id="first", instruction="Count first."),
-            reply("2", "delegate_word_count", sample_id="second", instruction="Count second."),
-        ]])
+        model = ScriptedModel(
+            [
+                [
+                    reply(
+                        "1",
+                        "delegate_word_count",
+                        sample_id="first",
+                        instruction="Count first.",
+                    ),
+                    reply(
+                        "2",
+                        "delegate_word_count",
+                        sample_id="second",
+                        instruction="Count second.",
+                    ),
+                ]
+            ]
+        )
         with TemporaryDirectory() as directory:
             log = Path(directory) / "run.jsonl"
             with self.assertRaisesRegex(ValueError, "Only one tool call"):

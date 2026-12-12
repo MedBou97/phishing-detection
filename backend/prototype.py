@@ -10,7 +10,9 @@ from backend.models.prototype_model import load_provider
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--approve", action="store_true", help="Approve the displayed demo plan.")
+    parser.add_argument(
+        "--approve", action="store_true", help="Approve the displayed demo plan."
+    )
     args = parser.parse_args()
     print(PLAN)
     print(f"Samples: {SAMPLES}")

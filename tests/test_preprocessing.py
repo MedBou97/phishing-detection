@@ -33,7 +33,9 @@ class PreprocessingTests(unittest.TestCase):
         self.assertEqual(mask.shape, (100,))
         self.assertEqual(mask.dtype, np.dtype(bool))
         self.assertTrue(mask[-1])
-        np.testing.assert_array_equal(mask, propose_outliers(train, seed=42, contamination=0.05))
+        np.testing.assert_array_equal(
+            mask, propose_outliers(train, seed=42, contamination=0.05)
+        )
         np.testing.assert_array_equal(train, original)
 
 

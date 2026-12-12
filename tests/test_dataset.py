@@ -1,10 +1,10 @@
 """Verify schema validation, filtering, and group isolation on synthetic data."""
 
 import csv
+import unittest
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 
 from backend.tools.dataset import (
     EXCLUDED_SCORES,
@@ -23,18 +23,24 @@ class DatasetTests(unittest.TestCase):
             for variant in range(2)
         ]
         rows = [
-            {**dict.fromkeys(TEXT_FIELDS, ""), **dict.fromkeys(NUMERIC_FIELDS, "1"),
-             "URL": url, "label": str(index // 2 % 2)}
+            {
+                **dict.fromkeys(TEXT_FIELDS, ""),
+                **dict.fromkeys(NUMERIC_FIELDS, "1"),
+                "URL": url,
+                "label": str(index // 2 % 2),
+            }
             for index, url in enumerate(urls)
         ]
-        rows.extend([
-            dict(rows[0]),
-            dict(rows[0], URL="bad-url"),
-            dict(rows[0], URL="https://invalid-label.example", label="2"),
-            dict(rows[0], URL="https://invalid-number.example", URLLength="broken"),
-            dict(rows[0], URL="https://conflict.example", label="0"),
-            dict(rows[0], URL="https://conflict.example", label="1"),
-        ])
+        rows.extend(
+            [
+                dict(rows[0]),
+                dict(rows[0], URL="bad-url"),
+                dict(rows[0], URL="https://invalid-label.example", label="2"),
+                dict(rows[0], URL="https://invalid-number.example", URLLength="broken"),
+                dict(rows[0], URL="https://conflict.example", label="0"),
+                dict(rows[0], URL="https://conflict.example", label="1"),
+            ]
+        )
         rows[1]["URLLength"] = ""
         with TemporaryDirectory() as directory:
             path = Path(directory) / "fixture.csv"
@@ -48,9 +54,14 @@ class DatasetTests(unittest.TestCase):
             self.assertEqual(path.read_bytes(), original)
         self.assertEqual(report["source_sha256"], sha256(original).hexdigest())
         self.assertTrue(assignments.equals(repeated))
-        self.assertEqual(report["excluded_rows"], {
-            "invalid": 3, "conflicting_url_labels": 2, "duplicate_url": 1,
-        })
+        self.assertEqual(
+            report["excluded_rows"],
+            {
+                "invalid": 3,
+                "conflicting_url_labels": 2,
+                "duplicate_url": 1,
+            },
+        )
         self.assertEqual(report["missing_training_values_in_source"]["URLLength"], 1)
         self.assertEqual(report["positive_label"], 0)
         self.assertTrue(set(report["training_features"]).isdisjoint(EXCLUDED_SCORES))

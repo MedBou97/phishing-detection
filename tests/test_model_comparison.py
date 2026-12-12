@@ -24,7 +24,9 @@ class ModelComparisonTests(unittest.TestCase):
         holdout_features = np.array([[-2.5], [2.5]])
         for name in MODELS:
             with self.subTest(model=name):
-                predicted, report = fit_and_predict(name, train_features, train_labels, holdout_features)
+                predicted, report = fit_and_predict(
+                    name, train_features, train_labels, holdout_features
+                )
                 np.testing.assert_array_equal(predicted, [0, 1])
                 self.assertGreater(report["fit_seconds"], 0)
                 self.assertGreater(report["predict_seconds"], 0)

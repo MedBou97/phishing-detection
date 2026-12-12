@@ -90,7 +90,10 @@ def run_prototype(provider: Model, log_path: Path) -> str:
     if (
         result.state != "success"
         or list(reports) != list(SAMPLES)
-        or [part.strip() for part in answer.split(",")] != [str(count) for count in reports.values()]
+        or [part.strip() for part in answer.split(",")]
+        != [str(count) for count in reports.values()]
     ):
-        raise RuntimeError("The main agent did not return both checked reports. Inspect the audit log.")
+        raise RuntimeError(
+            "The main agent did not return both checked reports. Inspect the audit log."
+        )
     return answer
