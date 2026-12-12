@@ -193,12 +193,43 @@ Override it with `LLM_REQUESTS_PER_MINUTE` based on your project's quota.
 Logged model-call wall times include provider pacing. Keep the CLI open while
 it waits for input. Saved reports and events are readable after the CLI exits.
 
+## Start the local API
+
+```bash
+backend/.venv/bin/python -m pip install -r backend/requirements.txt
+backend/.venv/bin/python -m uvicorn backend.api.main:app --host 127.0.0.1 --port 8000
+```
+
+Open the interactive API docs at <http://127.0.0.1:8000/docs>. Use one server
+process. A background worker serializes workflow operations while the
+server continues to serve dataset views, status, and events.
+
+| Request | Purpose |
+| --- | --- |
+| `GET /api/dataset` | Dataset counts and feature names |
+| `GET /api/dataset/samples?label=0&limit=20` | Filtered, paginated row previews |
+| `GET /api/dataset/distribution?feature=URLLength` | Numeric histogram |
+| `POST /api/runs` | Queue planning with `{"request":"Compare all three models"}`. Include `parent_run` for a follow-up in the same server session. |
+| `GET /api/runs` and `GET /api/runs/{id}` | Run history or one run's plan, status, and reports |
+| `POST /api/runs/{id}/approvals/plan` | Approve or decline with an explicit JSON boolean, for example `{"approved":true}`. |
+| `POST /api/runs/{id}/approvals/outliers` | Decide separately whether to apply the flagged training mask. |
+| `GET /api/runs/{id}/events` | Stream sequenced JSON events over SSE. Reconnect with `Last-Event-ID` or `?after=`. |
+| `GET /api/runs/{id}/results` | Completed comparison with parameters and metrics |
+| `GET /api/runs/{id}/results/predictions?limit=20` | Holdout prediction examples |
+| `GET /api/runs/{id}/exports/{artifact}` | Download `results.json`, `metrics.csv`, or `predictions.csv`. |
+
+Wait for the `approval_ready` event or a pending approval status with
+`busy: false` before submitting a decision. Completed runs remain readable
+after restart. A pending or running workflow needs its original server
+session to continue. Run the API tests with
+`backend/.venv/bin/python -m unittest discover -s tests -v`.
+
 ## Project status
 
 Task 1 verifies sequential delegation and model-call logging with two agents.
 Task 2 creates a reproducible holdout. Task 3 prepares features and proposes
 training outliers for approval. Task 4 compares the three baseline classifiers.
-Task 5 connects the tools to the seven-agent CLI workflow. The API and web
-application are planned. See the [approved architecture](docs/architecture.md),
+Task 5 connects the tools to the seven-agent CLI workflow. Task 6 serves it
+over FastAPI and SSE. The browser interface is planned. See the [approved architecture](docs/architecture.md),
 [project proposal](docs/project-proposal.md), and
 [course requirements](docs/project-requirements.md) for details.

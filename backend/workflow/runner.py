@@ -370,8 +370,9 @@ class Workflow:
             if self.plan and result.state == "success"
             else "failed"
         )
-        self.record("plan_proposed", message=str(result.output))
-        return str(result.output)
+        self.summary = str(result.output)
+        self.record("plan_proposed", message=self.summary)
+        return self.summary
 
     def decide_plan(self, approved: bool) -> None:
         """
