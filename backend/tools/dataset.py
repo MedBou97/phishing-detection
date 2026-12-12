@@ -65,7 +65,11 @@ def class_counts(labels: pd.Series) -> dict[str, int]:
 
 
 def read_source(path: Path) -> tuple[pd.DataFrame, str]:
-    """Load one CSV snapshot, validate its schema, and fingerprint it."""
+    """
+        Read the CSV file, load the data into a pandas DataFrame with all columns as strings
+        and compute the hash to ensure the integrity of the dataset. Validate the schema of the
+        DataFrame to ensure that it contains all expected fields and no unexpected fields.
+    """
     source = path.read_bytes() # Read the CSV file as bytes to compute its SHA256 hash.
     source_digest = sha256(source).hexdigest() # compute the hash to ensure the integrity of the dataset
     # Read the CSV file into a pandas DataFrame, treating all columns as strings and preventing default NA values from being interpreted as NaN.
@@ -79,7 +83,11 @@ def read_source(path: Path) -> tuple[pd.DataFrame, str]:
 
 
 def inspect_and_split(path: Path, seed: int = 42) -> tuple[pd.DataFrame, dict]:
-    """Return clean row assignments and an audit summary for one CSV snapshot."""
+    """
+        Call split_source function that is responsible for inspecting the source CSV and assign each row
+        to a train or holdout partition in a DataFrame called assignments.
+        Return the assignments and a summary of the inspection and split, 
+    """
     frame, source_digest = read_source(path)
     return split_source(frame, source_digest, path.name, seed)
 
@@ -96,7 +104,8 @@ def split_source(
 
     invalid_features = pd.Series(False, index=frame.index)
     missing_training_values = {}
-    # iterate over all the columns (features) in the TRAINING_FEATURES list and check if they are valid numeric values, if not mark them as invalid and count the missing values for each feature
+    # iterate over all the columns (features) in the TRAINING_FEATURES list and check if they are
+    #  valid numeric values, if not mark them as invalid and count the missing values for each feature
     for name in TRAINING_FEATURES:
         values = frame[name].str.strip() 
         numeric = pd.to_numeric(values, errors="coerce")

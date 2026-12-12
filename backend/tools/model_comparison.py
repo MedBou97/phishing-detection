@@ -1,12 +1,16 @@
 """Train the three project classifiers and evaluate phishing predictions."""
 
-from pathlib import Path
 import resource
 import sys
+from pathlib import Path
 from time import perf_counter
 
 import numpy as np
-from sklearn.metrics import accuracy_score, confusion_matrix, precision_recall_fscore_support
+from sklearn.metrics import (
+    accuracy_score,
+    confusion_matrix,
+    precision_recall_fscore_support,
+)
 from sklearn.naive_bayes import GaussianNB
 from sklearn.svm import LinearSVC
 from sklearn.tree import DecisionTreeClassifier
@@ -38,12 +42,14 @@ def fit_and_predict(
     """Fit one classifier using training labels and predict the shared holdout."""
     # add or override the parameters
     settings = DEFAULT_PARAMETERS[model_name] | (parameters or {})
-    model = MODELS[model_name](**settings) # create an instance of the model
-    start = perf_counter() # start a counter to measure the learning time of the model
+    model = MODELS[model_name](**settings)  # create an instance of the model
+    start = perf_counter()  # start a counter to measure the learning time of the model
     model.fit(train_features, train_labels)
     fit_seconds = perf_counter() - start
 
-    start = perf_counter() # start a counter to measure the prediction time of the model
+    start = (
+        perf_counter()
+    )  # start a counter to measure the prediction time of the model
     predictions = model.predict(holdout_features)
     predict_seconds = perf_counter() - start
     # return the predictions and a report of the model's parameters and timing
@@ -54,15 +60,20 @@ def fit_and_predict(
         "runtime_seconds": fit_seconds + predict_seconds,
     }
 
+
 # a function that wraps the fit_and_predict function and measures the peak memory usage of the process
-def benchmark_model(model_name: str, features_path: Path, parameters: dict | None = None) -> tuple[np.ndarray, dict]:
+def benchmark_model(
+    model_name: str, features_path: Path, parameters: dict | None = None
+) -> tuple[np.ndarray, dict]:
     """Run one fit in a fresh worker and measure peak process RSS."""
     # load the features and labels from the .npz file that was created by the preprocessing tools
     with np.load(features_path, allow_pickle=False) as data:
         train_features = data["train_features"]
         train_labels = data["train_labels"]
         holdout_features = data["holdout_features"]
-    predictions, report = fit_and_predict(model_name, train_features, train_labels, holdout_features, parameters)
+    predictions, report = fit_and_predict(
+        model_name, train_features, train_labels, holdout_features, parameters
+    )
     # measure the max memory usage of the process in MiB. On macOS, resource.getrusage returns bytes, while on Linux it returns KiB.
     peak_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     # macOS reports bytes, Linux reports KiB. I m using Linux here with WSL
@@ -75,9 +86,15 @@ def evaluate_predictions(actual: np.ndarray, predicted: np.ndarray) -> dict:
     # this function takes two arrays of predicted and actual labels and compares the model's predictions against the real labels
     # and returns a dictionary with the accuracy, precision, recall, f1 score, and confusion matrix
     precision, recall, f1, _ = precision_recall_fscore_support(
-        actual, predicted, average="binary", pos_label=PHISHING_LABEL, zero_division=0,
+        actual,
+        predicted,
+        average="binary",
+        pos_label=PHISHING_LABEL,
+        zero_division=0,
     )
-    matrix = confusion_matrix(actual, predicted, labels=[LEGITIMATE_LABEL, PHISHING_LABEL])
+    matrix = confusion_matrix(
+        actual, predicted, labels=[LEGITIMATE_LABEL, PHISHING_LABEL]
+    )
     return {
         "accuracy": float(accuracy_score(actual, predicted)),
         "precision": float(precision),

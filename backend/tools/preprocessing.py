@@ -63,7 +63,11 @@ def load_partitions(source: Path, split_dir: Path) -> tuple[pd.DataFrame, pd.Dat
 
 
 def select_partition(frame: pd.DataFrame, assignments: pd.DataFrame, partition: str) -> pd.DataFrame:
-    """Resolve split IDs and convert the approved numeric columns."""
+    """
+        takes the original frame, the assignments DataFrame that holds the partition information,
+        and the partition name return the rows of the original frame that belong to the specified
+        partition (train or holdout)
+    """
     ids = assignments.loc[assignments["partition"].eq(partition), "source_row"]
     rows = frame.loc[ids, [*TRAINING_FEATURES, "label"]]
     rows = rows.apply(lambda column: pd.to_numeric(column.str.strip().replace("", np.nan)))
