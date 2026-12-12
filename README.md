@@ -168,7 +168,7 @@ The command saves `metrics.csv`, `predictions.csv`, and `comparison.json` in
 `data/runs/phiusiil-baseline/`. Use `--output` to save a repeat separately.
 Runtime measures fit plus prediction. Peak RSS is measured in a fresh
 per-model process on Linux or macOS and includes Python, loaded data, and
-the model. Training size, parameter sweeps, and outlier comparisons are
+the model. Linux uses the worker's memory high-water mark when available. Training size, parameter sweeps, and outlier comparisons are
 separate experiments.
 
 ## Run the seven-agent workflow
@@ -224,12 +224,35 @@ after restart. A pending or running workflow needs its original server
 session to continue. Run the API tests with
 `backend/.venv/bin/python -m unittest discover -s tests -v`.
 
+## Start the browser workbench
+
+Start FastAPI on port 8000 using the command above. In a second terminal,
+run these commands from the repository root.
+
+```bash
+npm --prefix frontend ci
+npm --prefix frontend run dev
+```
+
+Open <http://localhost:5173>. Vite forwards `/api` requests to the local FastAPI
+server. Use `npm --prefix frontend run build` to type-check and build the app.
+
+- **Dataset Manager** displays the PhiUSIIL class counts, feature histograms,
+  and paginated samples with a label filter.
+- **Workflow Runner** submits a natural-language request, displays the plan,
+  and presents plan and outlier approvals when they are ready. Its agent
+  activity stream replays saved events after a refresh. A completed run in
+  the current server session can be used for a follow-up.
+- **Results & Analysis** compares the three classifiers, shows confusion
+  matrices and holdout example predictions, and exports metric charts as SVG
+  alongside CSV and JSON reports.
+
 ## Project status
 
 Task 1 verifies sequential delegation and model-call logging with two agents.
 Task 2 creates a reproducible holdout. Task 3 prepares features and proposes
 training outliers for approval. Task 4 compares the three baseline classifiers.
 Task 5 connects the tools to the seven-agent CLI workflow. Task 6 serves it
-over FastAPI and SSE. The browser interface is planned. See the [approved architecture](docs/architecture.md),
+over FastAPI and SSE. Task 7 adds the three browser screens. See the [approved architecture](docs/architecture.md),
 [project proposal](docs/project-proposal.md), and
 [course requirements](docs/project-requirements.md) for details.

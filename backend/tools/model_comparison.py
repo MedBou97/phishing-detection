@@ -74,11 +74,23 @@ def benchmark_model(
     predictions, report = fit_and_predict(
         model_name, train_features, train_labels, holdout_features, parameters
     )
-    # measure the max memory usage of the process in MiB. On macOS, resource.getrusage returns bytes, while on Linux it returns KiB.
-    peak_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    # macOS reports bytes, Linux reports KiB. I m using Linux here with WSL
-    report["peak_rss_mib"] = peak_rss / (1024**2 if sys.platform == "darwin" else 1024)
+    report["peak_rss_mib"] = peak_worker_rss_mib()
     return predictions, report
+
+
+def peak_worker_rss_mib() -> float:
+    """Read the peak resident memory for the current worker image."""
+    if sys.platform.startswith("linux"):
+        # ru_maxrss can retain the parent process's RSS from before exec.
+        try:
+            with Path("/proc/self/status").open(encoding="utf-8") as status:
+                for line in status:
+                    if line.startswith("VmHWM:"):
+                        return int(line.split()[1]) / 1024
+        except OSError:
+            pass
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return peak / (1024**2 if sys.platform == "darwin" else 1024)
 
 
 def evaluate_predictions(actual: np.ndarray, predicted: np.ndarray) -> dict:
