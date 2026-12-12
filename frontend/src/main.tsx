@@ -2,6 +2,7 @@ import { lazy, StrictMode, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Activity, ChevronRight, Database, PanelsTopLeft, ShieldCheck } from 'lucide-react'
 import { Feedback } from './ui'
+import { AuthGate } from './AuthGate'
 import './style.css'
 
 const DatasetPage = lazy(() => import('./pages/DatasetPage').then(module => ({ default: module.DatasetPage })))
@@ -20,7 +21,8 @@ function currentRoute() {
   return { page: page === 'workflow' || page === 'results' ? page : 'dataset', id }
 }
 
-function App() {
+function App({ signOut }: { signOut: () => Promise<void> }) {
+  const [logoutError, setLogoutError] = useState('')
   const [route, setRoute] = useState(currentRoute)
   useEffect(() => {
     const sync = () => setRoute(currentRoute())
@@ -39,8 +41,10 @@ function App() {
       </nav>
     </aside>
     <div className="workspace">
-      <div className="topbar"><span>Phishing Detection</span><ChevronRight size={14} /><strong>{current?.label}</strong></div>
+      <div className="topbar"><span>Phishing Detection</span><ChevronRight size={14} /><strong>{current?.label}</strong>
+        <button className="button secondary logout" onClick={() => { void signOut().catch(error => setLogoutError(error.message)) }}>Sign out</button></div>
       <main className="content" key={route.page}>
+        {logoutError && <Feedback error={logoutError} />}
         <Suspense fallback={<Feedback>Loading screen…</Feedback>}>
           {route.page === 'dataset' && <DatasetPage />}
           {route.page === 'workflow' && <WorkflowPage key={route.id ?? 'new'} id={route.id} />}
@@ -51,4 +55,4 @@ function App() {
   </div>
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
+createRoot(document.getElementById('root')!).render(<StrictMode><AuthGate>{signOut => <App signOut={signOut} />}</AuthGate></StrictMode>)

@@ -11,10 +11,12 @@ from pathlib import Path
 from time import monotonic
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StrictBool, StringConstraints
 
+from backend.api.auth import COOKIE, AccessControl, install_auth
 from backend.api.dataset import DatasetView
 from backend.api.runs import TERMINAL, RunService
 from backend.dataset import DEFAULT_SOURCE, ROOT
@@ -34,13 +36,17 @@ class Approval(BaseModel):
 
 
 async def stream_events(
-    service: RunService, run_id: str, after: int
+    service: RunService,
+    run_id: str,
+    after: int,
+    access: AccessControl,
+    session_token: str | None,
 ) -> AsyncIterator[bytes]:
     path = service.path(run_id) / "events.jsonl"
     offset = 0
     sequence = 0
     last_sent = monotonic()
-    while True:
+    while access.valid(session_token):
         # The runner appends the event before publishing the corresponding snapshot.
         state = service.snapshot(run_id)
         if path.is_file():
@@ -66,9 +72,12 @@ def create_app(
     source: Path = DEFAULT_SOURCE,
     runs_root: Path = ROOT / "data" / "runs",
     provider_factory=None,
+    access: AccessControl | None = None,
+    frontend: Path | None = None,
 ) -> FastAPI:
     service = RunService(source, runs_root, provider_factory)
     dataset = DatasetView(source)
+    access = access if access is not None else AccessControl.from_environment()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -76,6 +85,7 @@ def create_app(
         service.worker.shutdown(wait=False, cancel_futures=True)
 
     app = FastAPI(title="PhiUSIIL Workflow API", lifespan=lifespan)
+    install_auth(app, access)
 
     def read_dataset(operation, *args):
         try:
@@ -130,6 +140,7 @@ def create_app(
     @app.get("/api/runs/{run_id}/events")
     async def events(
         run_id: str,
+        request: Request,
         after: Annotated[int, Query(ge=0)] = 0,
         last_event_id: Annotated[int | None, Header(ge=0)] = None,
     ):
@@ -142,7 +153,7 @@ def create_app(
             if cursor >= count:
                 return Response(status_code=204)
         return StreamingResponse(
-            stream_events(service, run_id, cursor),
+            stream_events(service, run_id, cursor, access, request.cookies.get(COOKIE)),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
@@ -195,7 +206,9 @@ def create_app(
             result_path(run_id, artifact), media_type=media_type, filename=artifact
         )
 
+    if frontend is not None and (frontend / "index.html").is_file():
+        app.mount("/", StaticFiles(directory=frontend, html=True), name="frontend")
     return app
 
 
-app = create_app()
+app = create_app(frontend=ROOT / "frontend" / "dist")

@@ -200,7 +200,7 @@ backend/.venv/bin/python -m pip install -r backend/requirements.txt
 backend/.venv/bin/python -m uvicorn backend.api.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open the interactive API docs at <http://127.0.0.1:8000/docs>. Use one server
+After signing in, open the interactive API docs on the same origin. Use one server
 process. A background worker serializes workflow operations while the
 server continues to serve dataset views, status, and events.
 
@@ -246,6 +246,26 @@ server. Use `npm --prefix frontend run build` to type-check and build the app.
 - **Results & Analysis** compares the three classifiers, shows confusion
   matrices and holdout example predictions, and exports metric charts as SVG
   alongside CSV and JSON reports.
+
+## Private access and hosting
+
+Set `APP_PASSWORD` to a strong random value in `backend/.env` for local use.
+The sign-in form uses that password for a single operator account.
+Unconfigured servers deny protected API requests. The API checks the session
+on workflow requests, event streams, and downloads. Sessions expire after
+eight hours and end on sign-out or server restart.
+
+For a hosted instance, set `APP_PASSWORD`, `APP_ORIGIN` (your exact public
+HTTPS origin), and `GEMINI_API_KEY` as backend environment secrets or settings.
+Build the frontend with `npm --prefix frontend ci` and
+`npm --prefix frontend run build` before starting FastAPI. FastAPI serves the
+built frontend at the same origin as the API. Use one Uvicorn server process
+and the host's HTTPS proxy. Include the PhiUSIIL CSV on the server and use
+persistent disk for `data/runs/` if completed runs need to survive restarts.
+
+Failed logins are limited per client IP in the API process. For a public
+instance, apply request limits at the hosting edge as well. The host must have
+enough memory for the full dataset and training processes.
 
 ## Project status
 
