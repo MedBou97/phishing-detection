@@ -267,6 +267,33 @@ Failed logins are limited per client IP in the API process. For a public
 instance, apply request limits at the hosting edge as well. The host must have
 enough memory for the full dataset and training processes.
 
+## Reproduce the performance experiments
+
+Use the saved seed-42 grouped split. Install the optional experiment dependencies
+with `python -m pip install -r backend/requirements-experiments.txt` in the
+backend environment. Run the commands from the repository root.
+
+```bash
+backend/.venv/bin/python -m backend.experiments prepare
+backend/.venv/bin/python -m backend.experiments keep
+backend/.venv/bin/python -m backend.experiments tune
+backend/.venv/bin/python -m backend.experiments telemetry
+backend/.venv/bin/python -m backend.experiment_report
+```
+
+Review `data/runs/task8/proposal.json` before approving any outlier exclusions.
+After approval, pass its SHA-256 to
+`python -m backend.experiments exclude --approve-proposal <sha256>`, then
+regenerate the report. This applies only the fingerprinted training masks
+and leaves the source and holdout unchanged. Use `--output` to reproduce the
+experiments in a new directory.
+
+The model benchmarks run locally without Gemini. The telemetry command reads
+completed workflow logs for the same source CSV. It includes measured specialist
+elapsed time, model call counts, and LLM wall time (including provider pacing).
+Run the agent workflows separately to collect live telemetry for any missing
+training size. The output includes CSV tables, plots, and a performance PDF.
+
 ## Project status
 
 Task 1 verifies sequential delegation and model-call logging with two agents.
