@@ -23,6 +23,7 @@ def reply(call_id, name, **arguments):
     }
 
 
+# The real agent loop consumes these scripted replies without calling Gemini.
 class ScriptedModel(Model):
     def __init__(self, responses):
         super().__init__(model_id="scripted-test")
@@ -39,6 +40,7 @@ class PrototypeTests(unittest.TestCase):
         self.assertEqual(word_count(""), 0)
 
     def test_sequential_delegation_and_audit(self):
+        # Alternate delegations and reports to verify that they cannot interleave.
         model = ScriptedModel(
             [
                 [

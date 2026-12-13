@@ -24,8 +24,10 @@ def main() -> None:
         parser.error("The output directory already exists. Choose a new --output path.")
 
     try:
+        # The report fingerprints the CSV that the row assignments refer to.
         assignments, summary = inspect_and_split(args.csv, args.seed)
         output.parent.mkdir(parents=True, exist_ok=True)
+        # Publish the split and its inspection report together.
         with TemporaryDirectory(dir=output.parent) as temporary:
             staging = Path(temporary) / "dataset"
             staging.mkdir()

@@ -5,6 +5,7 @@ import { Feedback } from './ui'
 import { AuthGate } from './AuthGate'
 import './style.css'
 
+// Load charts and page code only when the corresponding screen opens.
 const DatasetPage = lazy(() => import('./pages/DatasetPage').then(module => ({ default: module.DatasetPage })))
 const WorkflowPage = lazy(() => import('./pages/WorkflowPage').then(module => ({ default: module.WorkflowPage })))
 const ResultsPage = lazy(() => import('./pages/ResultsPage').then(module => ({ default: module.ResultsPage })))
@@ -15,6 +16,7 @@ const navigation = [
   { page: 'results', label: 'Results & Analysis', icon: PanelsTopLeft },
 ]
 
+// Hash routes preserve deep links when FastAPI serves one static HTML entry point.
 function currentRoute() {
   const [page, candidate] = window.location.hash.slice(1).split('/')
   const id = candidate && /^workflow-[a-f0-9]{12}$/.test(candidate) ? candidate : undefined

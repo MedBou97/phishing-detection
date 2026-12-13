@@ -9,6 +9,7 @@ from backend.tools.model_comparison import MODELS, evaluate_predictions, fit_and
 
 class ModelComparisonTests(unittest.TestCase):
     def test_scores_phishing_as_positive(self):
+        # This fixture has unequal class recalls, so reversing the positive label fails the test.
         actual = np.array([0, 0, 0, 1, 1])
         predicted = np.array([0, 1, 1, 0, 1])
         result = evaluate_predictions(actual, predicted)

@@ -5,6 +5,7 @@ export function useData<T>(path?: string) {
   const [result, setResult] = useState<{ path?: string; data?: T; error?: string }>({})
   useEffect(() => {
     if (!path) return
+    // Cancel stale requests when the selected feature, page or run changes.
     const abort = new AbortController()
     api<T>(path, abort.signal)
       .then(data => { if (!abort.signal.aborted) setResult({ path, data }) })
@@ -27,6 +28,7 @@ export function useRun(id?: string) {
     setHistory({ id, events: [] })
     let finished = false
     const refresh = async () => {
+      // Ignore older snapshots that arrive after a newer request.
       const current = ++generation
       try {
         const run = await api<Run>(`/runs/${id}`, abort.signal)
@@ -44,6 +46,7 @@ export function useRun(id?: string) {
     }
     stream.onopen = () => setConnection({ id, label: finished ? 'Saved run' : 'Live updates' })
     stream.onmessage = message => {
+      // Reconnecting can replay events the browser has already rendered.
       const sequence = Number(message.lastEventId)
       if (!Number.isInteger(sequence) || sequence <= highest) return
       highest = sequence

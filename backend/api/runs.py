@@ -27,6 +27,7 @@ class RunService:
             lambda: load_provider(requests_per_minute=12)
         )
         self.provider = None
+        # Serialize runs so agent phases share one provider and its request pacing.
         self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="workflow")
         self.lock = Lock()
         self.active: set[str] = set()
@@ -48,6 +49,7 @@ class RunService:
                 if active:
                     return {"run_id": run_id, "status": "queued", "busy": True}
                 raise HTTPException(404, "Run not found.") from None
+        # A saved snapshot can outlive the in-memory workflow that produced it.
         if not available and not active and state["status"] not in TERMINAL:
             state["status"] = "interrupted"
         return {"run_id": run_id, "busy": active, **state}
@@ -105,6 +107,7 @@ class RunService:
                 raise HTTPException(404, "Run not found.")
             if workflow is None or workflow.status != expected:
                 raise HTTPException(409, f"No pending {kind} approval.")
+            # Reserve the run under the same lock used to validate the approval.
             self.queue(run_id, lambda: self.apply_decision(workflow, kind, approved))
 
     @staticmethod
@@ -153,4 +156,5 @@ class RunService:
                     "awaiting_plan_approval",
                     "awaiting_outlier_approval",
                 }:
+                    # The UI can submit the next decision after the operation releases the run.
                     workflow.record("approval_ready", status=workflow.status)

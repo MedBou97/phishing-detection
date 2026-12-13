@@ -30,6 +30,7 @@ def table(axis, headers, rows, size=8):
         cellText=rows or [["No measurements available", *([""] * (len(headers) - 1))]],
         colLabels=headers, cellLoc="left", loc="center"
     )
+    # Keep text sizes consistent across tables with different row counts.
     rendered.auto_set_font_size(False)
     rendered.set_fontsize(size)
     rendered.scale(1, 1.22)
@@ -65,12 +66,14 @@ def report(root: Path) -> None:
         if excluded_file.exists()
         else keep.iloc[:0]
     )
+    # Combine benchmark records while preserving the keep and exclude labels.
     metrics = pd.concat([keep, excluded], ignore_index=True)
     tuning = read_json(root / "tuning.json")
     proposal = read_json(root / "proposal.json")
     telemetry = pd.read_csv(root / "agent-telemetry.csv")
     telemetry = telemetry.loc[telemetry["training_percent"].isin(SIZES) & telemetry["outliers_excluded"].eq(0)]
     effects = []
+    # Match prediction rows before interpreting paired comparisons.
     model_pairs = []
     for size in SIZES:
         preds = pd.read_csv(root / str(size) / "keep-predictions.csv")
@@ -110,6 +113,7 @@ def report(root: Path) -> None:
     if effects:
         pd.DataFrame(effects).to_csv(root / "outlier-effects.csv", index=False)
 
+    # Generate the report and reusable charts from the saved measurement files.
     with PdfPages(
         root / "performance-report.pdf",
         metadata={"Title": "PhiUSIIL performance analysis"},

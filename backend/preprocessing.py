@@ -35,11 +35,13 @@ def main() -> None:
         parser.error("The output directory already exists. Choose a new --output path.")
 
     try:
+        # Resolve the saved row IDs against the original CSV fingerprint.
         train, holdout, provenance = load_partitions(args.csv, args.split)
         train_features, holdout_features = prepare_features(train, holdout)
         proposed = propose_outliers(
             train_features, seed=args.seed, contamination=args.contamination
         )
+        # Store a proposal keyed by source row ID for later approval.
         mask = pd.DataFrame({"source_row": train.index, "proposed_exclusion": proposed})
         report = {
             **provenance,
@@ -59,6 +61,7 @@ def main() -> None:
             },
         }
         args.output.parent.mkdir(parents=True, exist_ok=True)
+        # Publish the arrays, mask and report as one artifact directory.
         with TemporaryDirectory(dir=args.output.parent) as temporary:
             staging = Path(temporary) / "prepared"
             staging.mkdir()

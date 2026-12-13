@@ -14,9 +14,11 @@ export function DatasetPage() {
   const [page, setPage] = useState(0)
   const overview = useData<Dataset>('/dataset')
   const distribution = useData<Distribution>(`/dataset/distribution?feature=${encodeURIComponent(feature)}&bins=20`)
+  // Submit the class filter and page offset to the backend together.
   const sample = useData<Samples>(`/dataset/samples?limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}${label === 'all' ? '' : '&label=' + label}`)
   const dataset = overview.data
   const phishingShare = dataset?.rows ? dataset.class_counts.phishing / dataset.rows : 0
+  // Keep both histogram boundaries for the tooltip.
   const chart = distribution.data?.bins.map(bin => ({
     start: rangeFormat.format(bin.start),
     range: `${rangeFormat.format(bin.start)} to ${rangeFormat.format(bin.end)}`,

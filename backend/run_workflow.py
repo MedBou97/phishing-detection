@@ -1,4 +1,4 @@
-"""Run the seven-agent workflow interactively before the web interface is added."""
+"""Run the seven-agent workflow interactively from a terminal."""
 
 import argparse
 import json
@@ -13,6 +13,7 @@ from backend.workflow.runner import Workflow
 def ask(prompt: str) -> str:
     try:
         return input(prompt).strip()
+    # A closed input stream is treated like an empty response.
     except EOFError:
         return ""
 
@@ -38,6 +39,7 @@ def main() -> None:
             parser.exit(
                 1, "No valid plan was produced. See workflow.json and llm.jsonl.\n"
             )
+        # Display the exact settings before accepting a start decision.
         print(json.dumps(workflow.plan, indent=2), flush=True)
         workflow.decide_plan(
             ask("Approve this plan? Type yes to approve: ").lower() == "yes"
@@ -58,6 +60,7 @@ def main() -> None:
             )
         if workflow.status != "completed":
             return
+        # Pass the completed run to the follow-up so compatible data can be reused.
         previous = workflow
         request = ask("Follow-up request (Enter to finish): ")
 

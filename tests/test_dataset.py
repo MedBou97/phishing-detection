@@ -22,6 +22,7 @@ class DatasetTests(unittest.TestCase):
             for index in range(12)
             for variant in range(2)
         ]
+        # Include distinct hosts for both classes and targeted malformed rows below.
         rows = [
             {
                 **dict.fromkeys(TEXT_FIELDS, ""),

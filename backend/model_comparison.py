@@ -61,6 +61,7 @@ def compare(prepared: Path, output: Path) -> list[dict]:
     with features_path.open("rb") as file:
         features_hash = file_digest(file, "sha256").hexdigest()
 
+    # Retain the holdout row IDs so all model predictions can be compared row by row.
     results = []
     prediction_columns = {"source_row": row_ids, "actual_label": actual}
     # A new process per algorithm gives each peak RSS measurement its own baseline.
@@ -97,6 +98,7 @@ def compare(prepared: Path, output: Path) -> list[dict]:
         "memory_method": "Peak RSS in a fresh worker, including interpreter, data loading and model",
         "models": results,
     }
+    # Write the three export files before publishing the output directory.
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as temporary:
         staging = Path(temporary) / "comparison"

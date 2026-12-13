@@ -1,5 +1,6 @@
 @import "tailwindcss";
 
+/* Shared design tokens keep chart, text and status colors consistent. */
 :root {
   font-family: Inter, "Segoe UI", sans-serif;
   color: #172e26;
@@ -145,6 +146,7 @@ pre { background: #f4f7f4; padding: 10px; border-radius: 6px; overflow-x: auto; 
   .dataset-charts, .results-grid { grid-template-columns: minmax(0, 1.45fr) minmax(226px,1fr); }
   .stats-grid { gap: 10px; }
 }
+/* Move navigation above the workspace once the sidebar would crowd the cards. */
 @media (max-width: 790px) {
   .shell { grid-template-columns: minmax(0,1fr); }
   .sidebar { position: static; height: auto; padding: 13px 16px; }

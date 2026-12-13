@@ -13,6 +13,7 @@ export function AuthGate({ children }: { children: (signOut: () => Promise<void>
 
   useEffect(() => {
     const abort = new AbortController()
+    // Recheck the cookie when a user returns to the tab after a session may have expired.
     const check = () => {
       if (!abort.signal.aborted) {
         void api<Session>('/auth/session', abort.signal)
@@ -40,6 +41,7 @@ export function AuthGate({ children }: { children: (signOut: () => Promise<void>
     setBusy(true)
     setError('')
     try {
+      // The API sets the session cookie. The React form only submits the password.
       await api('/auth/login', undefined, { password })
       setSession({ authenticated: true, configured: true })
       setPassword('')

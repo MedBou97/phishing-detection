@@ -26,6 +26,7 @@ class PreprocessingTests(unittest.TestCase):
         pd.testing.assert_frame_equal(holdout, holdout_before)
 
     def test_mask_is_reproducible_and_leaves_training_rows_intact(self):
+        # A clearly separated point makes the detector check reproducible.
         regular = np.linspace(0, 1, 99)
         train = np.append(regular, 100).reshape(-1, 1)
         original = train.copy()

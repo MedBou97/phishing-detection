@@ -30,6 +30,7 @@ def plan_replies(exclude=True, tree_depth=0):
     ]
 
 
+# Represent delegation, tool execution, specialist completion and main-agent review.
 def stage_replies(name):
     return [
         [
@@ -142,6 +143,7 @@ class WorkflowTests(unittest.TestCase):
             )
             child.propose("Set tree depth to 4.")
             self.assertEqual(child.reports, {})
+            # Reuse happens only after approval and a match against the saved source fingerprint.
             with patch.object(StageTools, "reuse_prepared") as reuse:
                 child.decide_plan(True)
             reuse.assert_called_once_with(parent.tools)

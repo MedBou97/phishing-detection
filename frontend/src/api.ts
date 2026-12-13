@@ -71,12 +71,14 @@ export interface Prediction {
   [model: string]: number
 }
 
+// Relative URLs keep the session cookie on the same origin in development and production.
 export async function api<T>(path: string, signal?: AbortSignal, body?: object): Promise<T> {
   const response = await fetch('/api' + path, {
     signal,
     ...(body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   })
   if (!response.ok) {
+    // Let the application-wide sign-in screen handle an expired session.
     if (response.status === 401 && !path.startsWith('/auth/')) window.dispatchEvent(new Event('session-expired'))
     const error = await response.json().catch(() => null)
     throw new Error(typeof error?.detail === 'string' ? error.detail : `Request failed (${response.status}).`)

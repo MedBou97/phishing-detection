@@ -43,6 +43,7 @@ async def stream_events(
     session_token: str | None,
 ) -> AsyncIterator[bytes]:
     path = service.path(run_id) / "events.jsonl"
+    # Track the byte offset so polling an active file does not reread its history.
     offset = 0
     sequence = 0
     last_sent = monotonic()
@@ -145,6 +146,7 @@ def create_app(
         last_event_id: Annotated[int | None, Header(ge=0)] = None,
     ):
         state = service.snapshot(run_id)
+        # A browser reconnect should resume from its last acknowledged event.
         cursor = last_event_id if last_event_id is not None else after
         if state["status"] in TERMINAL and not state["busy"] and cursor:
             path = service.path(run_id) / "events.jsonl"
@@ -206,6 +208,7 @@ def create_app(
             result_path(run_id, artifact), media_type=media_type, filename=artifact
         )
 
+    # Register API routes before the root mount serves the production build.
     if frontend is not None and (frontend / "index.html").is_file():
         app.mount("/", StaticFiles(directory=frontend, html=True), name="frontend")
     return app

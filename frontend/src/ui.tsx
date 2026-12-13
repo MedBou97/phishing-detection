@@ -22,6 +22,7 @@ export function Status({ value }: { value: string }) {
     : ['failed', 'interrupted'].includes(value) ? 'rose' : 'slate'
   return <span className={`pill ${tone}`}><span className="status-dot" />{statusLabel(value)}</span>
 }
+// PhiUSIIL uses label 0 for phishing and label 1 for legitimate.
 export function ClassLabel({ value }: { value: string | number }) {
   return <span className={`pill ${Number(value) === 0 ? 'rose' : 'green'}`}>{Number(value) === 0 ? 'Phishing' : 'Legitimate'}</span>
 }

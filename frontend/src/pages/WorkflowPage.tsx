@@ -36,10 +36,12 @@ export function WorkflowPage({ id }: { id?: string }) {
   const recent = history.data?.map(item => item.run_id === id && run ? run : item) ?? []
   if (run && !recent.some(item => item.run_id === run.run_id)) recent.unshift(run)
   const complete = run?.status === 'completed'
+  // Each decision targets the approval that the backend is currently waiting for.
   const planApproval = run?.status === 'awaiting_plan_approval'
   const outlierApproval = run?.status === 'awaiting_outlier_approval'
   const approvalKind = planApproval ? 'plan' : 'outliers'
   const canDecide = (planApproval || outlierApproval) && !run?.busy && !submitting && decisionSubmitted !== approvalKind
+  // Infer the active stage from live events and accepted stages from the snapshot.
   const latestStage = [...events].reverse().find(event => event.event.startsWith('stage_'))?.stage
   const done = Object.keys(run?.reports ?? {}).length
   const proposal = run?.reports?.detect_outliers
@@ -51,6 +53,7 @@ export function WorkflowPage({ id }: { id?: string }) {
     setSubmitting(true)
     setActionError('')
     try {
+      // A follow-up links to a completed run so the backend can reuse preparation.
       const result = await api<{ run_id: string }>('/runs', undefined,
         { request: request.trim(), ...(complete && { parent_run: id }) })
       window.location.hash = `workflow/${result.run_id}`

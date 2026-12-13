@@ -16,6 +16,7 @@ from backend.tools.dataset import (
 SAMPLE_COLUMNS = ["URL", "Domain", "URLLength", "IsHTTPS", "label"]
 
 
+# Modification time and size invalidate the cached table when the source changes.
 @lru_cache(maxsize=1)
 def _load(path: Path, modified_ns: int, size: int) -> tuple[pd.DataFrame, str]:
     return read_source(path)
@@ -46,6 +47,7 @@ class DatasetView:
         frame, _ = self.load()
         if label is not None:
             frame = frame.loc[pd.to_numeric(frame["label"], errors="coerce").eq(label)]
+        # Filter first so offsets and totals refer to the selected class.
         rows = frame.iloc[offset : offset + limit][SAMPLE_COLUMNS].copy()
         rows.insert(0, "source_row", rows.index)
         return {"total": len(frame), "offset": offset, "rows": rows.to_dict("records")}
@@ -53,6 +55,7 @@ class DatasetView:
     def distribution(self, feature: str, bins: int) -> dict:
         frame, _ = self.load()
         values = pd.to_numeric(frame[feature], errors="coerce").to_numpy(dtype=float)
+        # Exclude missing and infinite inputs before computing histogram edges.
         finite_values = values[np.isfinite(values)]
         counts, edges = np.histogram(finite_values, bins=bins)
         return {

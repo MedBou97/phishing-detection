@@ -18,6 +18,7 @@ from backend.tools.dataset import NUMERIC_FIELDS, TEXT_FIELDS
 
 
 async def wait_for(client, url, status):
+    # Approval endpoints enqueue work. Poll for the state that the browser will see.
     deadline = monotonic() + 15
     while monotonic() < deadline:
         response = await client.get(url)
@@ -32,6 +33,7 @@ async def wait_for(client, url, status):
 
 class ApiTests(unittest.IsolatedAsyncioTestCase):
     async def test_workflow_approvals_sse_and_results(self):
+        # Script only the LLM responses. The request handlers and Python stages run normally.
         responses = plan_replies()
         for stage in ("transform", "filter", "extract_features", "detect_outliers"):
             responses.extend(stage_replies(stage))
@@ -240,6 +242,7 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
                     ],
                 )
 
+                # Replaying a revoked cookie must fail even if the browser forgets to delete it.
                 original_token = client.cookies.get("phiusiil_session")
                 self.assertEqual(
                     (await client.post("/api/auth/logout", json={})).status_code, 200

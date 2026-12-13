@@ -38,6 +38,7 @@ class AccessControl:
         self.secure = bool(origin and urlsplit(origin).scheme == "https")
         if origin and not self.secure and origin not in LOCAL_ORIGINS:
             raise ValueError("APP_ORIGIN must use HTTPS for a public deployment.")
+        # Tokens expire on restart because the server keeps sessions in memory.
         self.sessions: dict[str, float] = {}
         self.failures: OrderedDict[str, tuple[float, int]] = OrderedDict()
         self.lock = Lock()
@@ -72,6 +73,7 @@ class AccessControl:
                 if len(self.failures) > 1024:
                     self.failures.popitem(last=False)
                 return 401, "Incorrect password."
+            # Reclaim expired sessions before issuing another token.
             self.failures.pop(ip, None)
             self.sessions = {
                 key: expiration
@@ -103,6 +105,7 @@ def install_auth(app: FastAPI, access: AccessControl) -> None:
         }
         if not protected:
             return await call_next(request)
+        # The frontend and API share an origin. Check browser writes for CSRF.
         if request.method == "POST":
             origin = request.headers.get("origin")
             if origin is not None and origin not in access.origins:

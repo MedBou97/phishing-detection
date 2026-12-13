@@ -25,6 +25,7 @@ function Matrix({ result, labels }: { result: ModelResult; labels: number[] }) {
 export function ResultsPage({ id }: { id?: string }) {
   const list = useData<Run[]>('/runs')
   const completed = list.data?.filter(run => run.status === 'completed') ?? []
+  // A deep link selects an explicit run. Otherwise show the latest completed run.
   const runId = id || completed[0]?.run_id
   const results = useData<Results>(runId && `/runs/${runId}/results`)
   const predictions = useData<Prediction[]>(runId && `/runs/${runId}/results/predictions?limit=10`)
@@ -36,6 +37,7 @@ export function ResultsPage({ id }: { id?: string }) {
   const selectedMatrix = data?.models[matrixModel] || models[0]?.[1]
 
   function downloadChart() {
+    // Serialize the rendered SVG so the chart can be included in the final report.
     const chart = chartRef.current?.querySelector('svg')
     if (!chart) return
     const copy = chart.cloneNode(true) as SVGSVGElement

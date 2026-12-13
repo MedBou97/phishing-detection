@@ -41,6 +41,7 @@ def prepare(output: Path) -> None:
     )
     load_seconds = perf_counter() - start
     cases = []
+    # Each size reuses the fixed holdout and fits preprocessing on its own training sample.
     for size in SIZES:
         folder = output / str(size)
         folder.mkdir()
@@ -87,6 +88,7 @@ def prepare(output: Path) -> None:
 
 
 def paired(actual, left, right) -> dict:
+    # McNemar uses only rows where one model was correct and the other was wrong.
     a, b = left == actual, right == actual
     left_only, right_only = int((a & ~b).sum()), int((b & ~a).sum())
     total = left_only + right_only
@@ -99,6 +101,7 @@ def paired(actual, left, right) -> dict:
 
 def compare(output: Path, approval: str | None) -> None:
     proposal_path = output / "proposal.json"
+    # An exclusion run must match the exact proposal that was approved.
     proposal_bytes = proposal_path.read_bytes()
     if approval and sha256(proposal_bytes).hexdigest() != approval:
         raise ValueError("The approved proposal fingerprint does not match.")
@@ -167,6 +170,7 @@ def tune(output: Path) -> None:
     train, holdout, _ = load_partitions(DEFAULT_SOURCE, RUNS / "phiusiil-seed-42")
     urls = pd.read_csv(DEFAULT_SOURCE, usecols=["URL"])["URL"]
     group = urls.loc[train.index].str.strip().map(normalized_hostname)
+    # Keep hostnames together inside the training-only validation split.
     fit, validation = next(
         GroupShuffleSplit(test_size=0.2, random_state=42).split(train, groups=group)
     )
@@ -205,6 +209,7 @@ def tune(output: Path) -> None:
                 ),
             )
             choices[name] = {key: best["value"]}
+        # Evaluate each selected setting on the holdout after validation is finished.
         baseline = pd.read_csv(output / "100/keep-predictions.csv")
         if not np.array_equal(baseline["source_row"], holdout.index):
             raise ValueError(
@@ -239,10 +244,14 @@ def tune(output: Path) -> None:
     print("Parameter selection and final holdout complete", flush=True)
 
 
-def telemetry(output: Path) -> None:
+def telemetry(output: Path, run_ids: list[str] | None = None) -> None:
+    # Match live telemetry to the dataset used by the benchmark.
     target = json.loads((output / "proposal.json").read_text())["source_sha256"]
     records = []
+    selected = set(run_ids or [])
     for folder in sorted(RUNS.glob("workflow-*")):
+        if selected and folder.name not in selected:
+            continue
         path = folder / "workflow.json"
         if not path.is_file():
             continue
@@ -292,6 +301,9 @@ def main() -> None:
     parser.add_argument(
         "--approve-proposal", help="SHA-256 of proposal.json after explicit approval."
     )
+    parser.add_argument(
+        "--live-run", action="append", help="Include only this workflow ID in telemetry. Repeat for multiple runs."
+    )
     args = parser.parse_args()
     if args.command == "exclude" and not args.approve_proposal:
         parser.error(
@@ -301,10 +313,10 @@ def main() -> None:
         compare(
             args.output, args.approve_proposal if args.command == "exclude" else None
         )
+    elif args.command == "telemetry":
+        telemetry(args.output, args.live_run)
     else:
-        {"prepare": prepare, "tune": tune, "telemetry": telemetry}[args.command](
-            args.output
-        )
+        {"prepare": prepare, "tune": tune}[args.command](args.output)
 
 
 if __name__ == "__main__":
