@@ -9,9 +9,13 @@ import numpy as np
 import pandas as pd
 
 from backend.tools.dataset import (
+    EXCLUDED_SCORES,
     PHISHING_LABEL,
+    TEXT_FIELDS,
     TRAINING_FEATURES,
     class_counts,
+    column_type_counts,
+    convert_source,
     read_source,
     split_source,
 )
@@ -41,28 +45,37 @@ class StageTools:
         self.exclude_approved = False
 
     def transform(self) -> dict:
-        # Read the csv file and load its data to a DataFrame assigned to self.frame, and compute the
-        # hash
-        self.frame, self.digest = read_source(self.source)
-        counts = {"rows": len(self.frame), "features": len(self.frame.columns) - 2}
+        raw, self.digest = read_source(self.source)
+        self.conversion = convert_source(raw)
+        converted = self.conversion.frame
         return {
-            "before": counts,
-            "after": counts,
+            "before": {"rows": len(raw), "features": len(raw.columns) - 2},
+            "after": {"rows": len(converted), "features": len(converted.columns) - 2},
             "encoding": "UTF-8",
-            "format": "Schema-validated table with text fields parsed before numeric conversion",
+            "format": "Trimmed text and parsed numeric columns. Missing cells use pandas nulls.",
+            "column_types": column_type_counts(converted),
+            "missing_values": int(converted.isna().sum().sum()),
+            "malformed_numeric_values": self.conversion.malformed_numeric_values,
+            "label_values": sorted(converted["label"].dropna().unique().tolist()),
             "source_sha256": self.digest,
         }
 
     def filter(self) -> dict:
         # returns assignment DataFrame which contains original index and the assigned partition (train/holdout), and a report of the number of excluded rows that are not valid
-        assignments, report = split_source(self.frame, self.digest, self.source.name)
+        assignments, report = split_source(
+            self.conversion, self.digest, self.source.name
+        )
         assignments.to_csv(self.output / "split.csv", index=False)
 
         # store the actual rows of training and holdout partitions in self.train and self.holdout for later use
-        self.train = select_partition(self.frame, assignments, "train")
-        self.holdout = select_partition(self.frame, assignments, "holdout")
+        self.train = select_partition(self.conversion.frame, assignments, "train")
+        self.holdout = select_partition(self.conversion.frame, assignments, "holdout")
         return {
             "excluded_rows": report["excluded_rows"],
+            "invalid_row_checks": report["invalid_row_checks"],
+            "source_class_counts": report["source_class_counts"],
+            "train_class_counts": report["split"]["train_class_counts"],
+            "holdout_class_counts": report["split"]["holdout_class_counts"],
             "train_rows": len(self.train),
             "holdout_rows": len(self.holdout),
             "holdout_seed": 42,
@@ -84,11 +97,23 @@ class StageTools:
         self.train_features, self.holdout_features = prepare_features(
             self.sample, self.holdout
         )
+        train_inputs = self.sample[list(TRAINING_FEATURES)]
+        holdout_inputs = self.holdout[list(TRAINING_FEATURES)]
+        train_imputed = int(train_inputs.isna().sum().sum())
+        holdout_imputed = int(holdout_inputs.isna().sum().sum())
         return {
             "training_percent": percent,
             "train_rows": len(self.sample),
             "holdout_rows": len(self.holdout),
             "numeric_features": len(TRAINING_FEATURES),
+            "feature_types": column_type_counts(train_inputs),
+            "output_dtype": str(self.train_features.dtype),
+            "imputed_values": train_imputed + holdout_imputed,
+            "training_imputed_values": train_imputed,
+            "holdout_imputed_values": holdout_imputed,
+            "feature_names": list(TRAINING_FEATURES),
+            "excluded_scores": list(EXCLUDED_SCORES),
+            "excluded_text_fields": list(TEXT_FIELDS),
             "method": "Training median imputation and standard scaling",
         }
 

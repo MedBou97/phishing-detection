@@ -1,5 +1,6 @@
 """Inspect PhiUSIIL and assign source rows to a shared train/holdout split."""
 
+from dataclasses import dataclass
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
@@ -126,6 +127,51 @@ def read_source(path: Path) -> tuple[pd.DataFrame, str]:
     return frame, source_digest
 
 
+@dataclass
+class SourceConversion:
+    frame: pd.DataFrame
+    invalid_training_rows: pd.Series
+    missing_training_values: dict[str, int]
+    malformed_numeric_values: int
+
+
+def convert_source(raw: pd.DataFrame) -> SourceConversion:
+    """Normalize source types and identify malformed numeric values for filtering."""
+    frame = raw.copy(deep=False)
+    invalid_training_rows = pd.Series(False, index=raw.index)
+    missing_training_values = {}
+    malformed_numeric_values = 0
+    for name in TEXT_FIELDS:
+        value = raw[name].str.strip()
+        frame[name] = value.mask(value.eq(""))
+
+    for name in NUMERIC_FIELDS:
+        value = raw[name].str.strip()
+        missing = value.isna() | value.eq("")
+        numeric = pd.to_numeric(value.mask(missing), errors="coerce")
+        malformed = ~missing & (
+            numeric.isna() | numeric.isin((float("inf"), float("-inf")))
+        )
+        frame[name] = numeric.mask(malformed)
+        malformed_numeric_values += int(malformed.sum())
+        if name in TRAINING_FEATURES:
+            invalid_training_rows |= malformed
+            missing_training_values[name] = int(missing.sum())
+
+    return SourceConversion(
+        frame, invalid_training_rows, missing_training_values, malformed_numeric_values
+    )
+
+
+def column_type_counts(frame: pd.DataFrame) -> dict[str, int]:
+    """Count pandas integer, floating-point and text columns."""
+    return {
+        "int": len(frame.select_dtypes(include="integer").columns),
+        "float": len(frame.select_dtypes(include="floating").columns),
+        "text": len(frame.select_dtypes(include=["string", "object"]).columns),
+    }
+
+
 def inspect_and_split(path: Path, seed: int = 42) -> tuple[pd.DataFrame, dict]:
     """
     Call split_source function that is responsible for inspecting the source CSV and assign each row
@@ -133,35 +179,22 @@ def inspect_and_split(path: Path, seed: int = 42) -> tuple[pd.DataFrame, dict]:
     Return the assignments and a summary of the inspection and split,
     """
     frame, source_digest = read_source(path)
-    return split_source(frame, source_digest, path.name, seed)
+    return split_source(convert_source(frame), source_digest, path.name, seed)
 
 
 def split_source(
-    frame: pd.DataFrame,
+    source: SourceConversion,
     source_digest: str,
     source_name: str,
     seed: int = 42,
 ) -> tuple[pd.DataFrame, dict]:
     """Filter and split a dataset snapshot already loaded by transformation."""
-    # get all url values and normalize them to hostnames, also get the labels and check if they are valid
-    urls = frame["URL"].str.strip()
-    hosts = urls.map(normalized_hostname)
-    labels = pd.to_numeric(frame["label"].str.strip(), errors="coerce")
+    frame = source.frame
+    urls = frame["URL"]
+    hosts = urls.map(normalized_hostname, na_action="ignore")
+    labels = frame["label"]
     valid_labels = labels.isin((PHISHING_LABEL, LEGITIMATE_LABEL))
-
-    invalid_features = pd.Series(False, index=frame.index)
-    missing_training_values = {}
-    # iterate over all the columns (features) in the TRAINING_FEATURES list and check if they are
-    #  valid numeric values, if not mark them as invalid and count the missing values for each feature
-    for name in TRAINING_FEATURES:
-        values = frame[name].str.strip()
-        numeric = pd.to_numeric(values, errors="coerce")
-        invalid_features |= (numeric.isna() & values.ne("")) | numeric.isin(
-            (float("inf"), float("-inf"))
-        )
-        missing_training_values[name] = int(values.eq("").sum())
-
-    # a row is valid only if it has a valid label, a valid hostname, and no invalid features
+    invalid_features = source.invalid_training_rows
     valid = valid_labels & hosts.notna() & ~invalid_features
 
     # create a DataFrame (table) with three columns: url, hostname, and label
@@ -228,7 +261,7 @@ def split_source(
             "url": int(hosts.isna().sum()),
             "malformed_training_feature": int(invalid_features.sum()),
         },
-        "missing_training_values_in_source": missing_training_values,
+        "missing_training_values_in_source": source.missing_training_values,
         "training_features": list(TRAINING_FEATURES),
         "excluded_scores": list(EXCLUDED_SCORES),
         "excluded_text_fields": list(TEXT_FIELDS),

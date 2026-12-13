@@ -167,6 +167,15 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
                 )
                 paused = await wait_for(client, url, "awaiting_outlier_approval")
                 self.assertNotIn("execute_algorithms", paused["reports"])
+                transform = paused["reports"]["transform"]
+                self.assertEqual(transform["column_types"], {"int": 51, "float": 0, "text": 5})
+                self.assertEqual(transform["label_values"], [0, 1])
+                filtered = paused["reports"]["filter"]
+                self.assertEqual(filtered["source_class_counts"], {"phishing": 100, "legitimate": 100})
+                features = paused["reports"]["extract_features"]
+                self.assertEqual(features["feature_types"], {"int": 44, "float": 0, "text": 0})
+                self.assertEqual(features["output_dtype"], "float64")
+                self.assertEqual(features["imputed_values"], 0)
                 self.assertEqual(
                     (
                         await client.post(

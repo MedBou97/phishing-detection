@@ -12,7 +12,7 @@ from sklearn.impute import SimpleImputer
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from backend.tools.dataset import TRAINING_FEATURES, class_counts, read_source
+from backend.tools.dataset import TRAINING_FEATURES, class_counts, convert_source, read_source
 
 OUTLIER_TREES = 64
 OUTLIER_MAX_SAMPLES = 256
@@ -47,6 +47,10 @@ def load_partitions(
             "The split contains duplicate, out-of-range, or invalid assignments."
         )
 
+    conversion = convert_source(frame)
+    if conversion.invalid_training_rows.loc[row_ids].any():
+        raise ValueError("Saved assignments contain malformed training features.")
+    frame = conversion.frame
     partitions = {}
     for partition in ("train", "holdout"):
         rows = select_partition(frame, assignments, partition)
@@ -83,9 +87,6 @@ def select_partition(
     """
     ids = assignments.loc[assignments["partition"].eq(partition), "source_row"]
     rows = frame.loc[ids, [*TRAINING_FEATURES, "label"]]
-    rows = rows.apply(
-        lambda column: pd.to_numeric(column.str.strip().replace("", np.nan))
-    )
     rows.index.name = "source_row"
     return rows
 
