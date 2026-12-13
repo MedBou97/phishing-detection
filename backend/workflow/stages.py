@@ -199,4 +199,5 @@ class StageTools:
         self.holdout = previous.holdout
         self.train_features = previous.train_features
         self.holdout_features = previous.holdout_features
-        self.mask = previous.mask
+        if hasattr(previous, "mask"):
+            self.mask = previous.mask

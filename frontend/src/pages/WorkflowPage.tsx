@@ -8,7 +8,7 @@ const sample = 'Compare all three models on 10 percent of training and ask befor
 const eventNames: Record<string, string> = {
   created: 'Run created', plan_proposed: 'Plan proposed', plan_decision: 'Plan decision',
   stage_started: 'Agent started', stage_report: 'Agent report', stage_accepted: 'Report accepted',
-  stage_reused: 'Reused prepared data', stage_retry_requested: 'Retry requested', stage_error: 'Agent error',
+  stage_reused: 'Reused prepared data', stage_skipped: 'Skipped by plan', stage_retry_requested: 'Retry requested', stage_error: 'Agent error',
   awaiting_outlier_approval: 'Outlier approval requested', outlier_approval_required: 'Outlier approval requested',
   outlier_decision: 'Outlier decision', completed: 'Run completed', failed: 'Run failed',
 }
@@ -30,6 +30,8 @@ export function WorkflowPage({ id }: { id?: string }) {
   const { run, error, events, connection } = useRun(id)
   const history = useData<Run[]>('/runs')
   const [request, setRequest] = useState('')
+  const [detectionChoice, setDetectionChoice] = useState<boolean>()
+  const detectOutliers = detectionChoice ?? run?.plan?.detect_outliers ?? true
   const [actionError, setActionError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [decisionSubmitted, setDecisionSubmitted] = useState<string>()
@@ -55,7 +57,7 @@ export function WorkflowPage({ id }: { id?: string }) {
     try {
       // A follow-up links to a completed run so the backend can reuse preparation.
       const result = await api<{ run_id: string }>('/runs', undefined,
-        { request: request.trim(), ...(complete && { parent_run: id }) })
+        { request: request.trim(), detect_outliers: detectOutliers, ...(complete && { parent_run: id }) })
       window.location.hash = `workflow/${result.run_id}`
       setRequest('')
     } catch (error) {
@@ -86,6 +88,10 @@ export function WorkflowPage({ id }: { id?: string }) {
             <label className="sr-only" htmlFor="request">Comparison request</label>
             <textarea id="request" value={request} maxLength={3000} onChange={event => setRequest(event.target.value)} rows={4}
               placeholder={complete ? 'Set the Decision Tree maximum depth to 4.' : 'Compare all three models on the full training set.'} />
+            <label className="inline small">
+              <input type="checkbox" checked={detectOutliers} onChange={event => setDetectionChoice(event.target.checked)} />
+              Run Outlier Detection Agent
+            </label>
             <div className="form-actions">
               <button type="button" className="text-button" onClick={() => setRequest(complete ? 'Set the Decision Tree maximum depth to 4.' : sample)}>Use an example</button>
               <button className="button primary" disabled={!request.trim() || submitting}><Play size={16} />{submitting ? 'Submitting…' : 'Propose plan'}</button>
@@ -96,15 +102,15 @@ export function WorkflowPage({ id }: { id?: string }) {
         {id && !run && !error && <Feedback>Loading run…</Feedback>}
         {run && <>
           <Card title="Run overview" description={run.run_id} action={<Status value={run.status} />}>
-            <div className="progress-caption"><span>{done} of {Object.keys(stages).length} stages accepted</span><span className="inline">{connection && <><Radio size={14} />{connection}</>}</span></div>
-            <progress value={done} max={Object.keys(stages).length} aria-label="Accepted workflow stages" />
+            <div className="progress-caption"><span>{done} of {Object.keys(stages).length} stages processed</span><span className="inline">{connection && <><Radio size={14} />{connection}</>}</span></div>
+            <progress value={done} max={Object.keys(stages).length} aria-label="Processed workflow stages" />
             {run.summary && <p className="run-summary">{run.summary}</p>}
             {run.parent_run && <a className="text-link small" href={`#workflow/${run.parent_run}`}><GitBranch size={15} /> Parent run</a>}
             {run.plan && <details className="plan-details" open={planApproval || undefined}>
               <summary>Plan and parameters</summary>
               <div className="parameter-grid">
                 <div><small>Training partition</small><strong>{run.plan.training_percent}%</strong></div>
-                <div><small>Outlier handling</small><strong>{run.plan.exclude_outliers ? 'Request exclusion' : 'Keep all rows'}</strong></div>
+                <div><small>Outlier handling</small><strong>{run.plan.detect_outliers === false ? 'Detection off' : run.plan.exclude_outliers ? 'Request exclusion' : 'Detect and keep all rows'}</strong></div>
                 {Object.entries(run.plan.parameters).map(([model, params]) => <div key={model}>
                   <small>{modelNames[model] ?? model}</small><strong>{Object.entries(params).map(([key, value]) => `${key}: ${value ?? 'unlimited'}`).join(', ')}</strong>
                 </div>)}
@@ -129,11 +135,12 @@ export function WorkflowPage({ id }: { id?: string }) {
       <div className="stack">
         <Card title="Agent stages" description="The main agent delegates one stage at a time.">
           <ol className="stage-list">{Object.entries(stages).map(([key, label], index) => {
-            const accepted = Boolean(run?.reports?.[key])
-            const active = !accepted && latestStage === key && run?.status === 'running'
+            const skipped = run?.reports?.[key]?.skipped === true
+            const accepted = Boolean(run?.reports?.[key]) && !skipped
+            const active = !accepted && !skipped && latestStage === key && run?.status === 'running'
             return <li key={key} className={accepted ? 'accepted' : active ? 'current' : ''}>
               <span className="stage-number">{accepted ? <CircleCheck size={18} /> : index + 1}</span>
-              <div><strong>{label}</strong><small>{accepted ? 'Accepted' : active ? 'In progress' : 'Waiting'}</small></div>
+              <div><strong>{label}</strong><small>{skipped ? 'Skipped by plan' : accepted ? 'Accepted' : active ? 'In progress' : 'Waiting'}</small></div>
             </li>
           })}</ol>
         </Card>

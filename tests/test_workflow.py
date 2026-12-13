@@ -151,3 +151,45 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(child.plan["parameters"]["decision_tree"]["max_depth"], 4)
             source.write_text("changed fixture", encoding="utf-8")
             self.assertFalse(child.matches_source(parent))
+
+    def test_disabling_detection_skips_agent_and_exclusion(self):
+        replies = plan_replies(exclude=True)
+        for stage in ("transform", "filter", "extract_features", "execute_algorithms", "evaluate"):
+            replies.extend(stage_replies(stage))
+        replies.append([reply("summary", "final_answer", answer="Comparison complete.")])
+
+        with (
+            TemporaryDirectory() as directory,
+            patch.object(StageTools, "transform", return_value={"rows": 40}),
+            patch.object(StageTools, "filter", return_value={"train_rows": 32}),
+            patch.object(StageTools, "extract_features", return_value={"numeric_features": 44}),
+            patch.object(StageTools, "detect_outliers") as detector,
+            patch.object(StageTools, "execute_algorithms", return_value={"outliers_excluded": 0}),
+            patch.object(StageTools, "evaluate", return_value={"holdout_rows": 8}),
+        ):
+            root = Path(directory)
+            source = root / "fixture.csv"
+            source.touch()
+            workflow = Workflow(ScriptedModel(replies), source, root / "run", detect_outliers=False)
+            workflow.propose("Compare models.")
+            self.assertFalse(workflow.plan["detect_outliers"])
+            self.assertFalse(workflow.plan["exclude_outliers"])
+            self.assertNotIn("detect_outliers", workflow.reports)
+            workflow.decide_plan(True)
+            workflow.run_until_pause()
+
+            detector.assert_not_called()
+            self.assertEqual(workflow.status, "completed")
+            self.assertTrue(workflow.reports["detect_outliers"]["skipped"])
+            self.assertNotIn("detect_outliers", workflow.attempts)
+            events = (workflow.output / "events.jsonl").read_text()
+            self.assertIn('"event": "stage_skipped"', events)
+            self.assertNotIn('"event": "awaiting_outlier_approval"', events)
+
+            workflow.reports["transform"]["source_sha256"] = sha256(b"").hexdigest()
+            child = Workflow(ScriptedModel(plan_replies(exclude=False)), source,
+                             root / "child", workflow, detect_outliers=True)
+            child.propose("Turn detection back on.")
+            with patch.object(StageTools, "reuse_prepared"):
+                child.decide_plan(True)
+            self.assertEqual(child.next_stage(), "detect_outliers")

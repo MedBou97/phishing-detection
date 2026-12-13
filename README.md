@@ -240,7 +240,9 @@ server. Use `npm --prefix frontend run build` to type-check and build the app.
 - **Dataset Manager** displays the PhiUSIIL class counts, feature histograms,
   and paginated samples with a label filter.
 - **Workflow Runner** submits a natural-language request, displays the plan,
-  and presents plan and outlier approvals when they are ready. Its agent
+  and presents plan and outlier approvals when they are ready. Clear
+  `Run Outlier Detection Agent` before proposing a plan to skip that stage
+  and train on all selected rows. Its agent
   activity stream replays saved events after a refresh. A completed run in
   the current server session can be used for a follow-up.
 - **Results & Analysis** compares the three classifiers, shows confusion

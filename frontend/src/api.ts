@@ -24,6 +24,7 @@ export interface Distribution {
 
 export interface Plan {
   training_percent: number
+  detect_outliers?: boolean
   exclude_outliers: boolean
   parameters: Record<string, Record<string, number | null>>
 }

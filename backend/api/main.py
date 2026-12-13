@@ -29,6 +29,7 @@ class StartRun(BaseModel):
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=3000)
     ]
     parent_run: str | None = None
+    detect_outliers: StrictBool | None = None
 
 
 class Approval(BaseModel):
@@ -126,7 +127,7 @@ def create_app(
 
     @app.post("/api/runs", status_code=202)
     def create_run(body: StartRun):
-        run_id = service.start(body.request, body.parent_run)
+        run_id = service.start(body.request, body.parent_run, body.detect_outliers)
         return {"run_id": run_id}
 
     @app.get("/api/runs/{run_id}")

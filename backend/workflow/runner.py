@@ -48,12 +48,19 @@ class Workflow:
         source: Path,
         output: Path,
         previous: "Workflow | None" = None,
+        *,
+        detect_outliers: bool | None = None,
     ):
         output.mkdir(parents=True)
         self.output = output
         self.source = source
         self.provider = provider
         self.previous = previous
+        if detect_outliers is None:
+            detect_outliers = (
+                previous.plan.get("detect_outliers", True) if previous else True
+            )
+        self.detect_outliers = detect_outliers
         # tracking the state of the workflow {"planning", "awaiting_plan_approval", "running",
         #  "awaiting_outlier_approval", "completed", "declined", "failed", "paused"}
         self.status = "planning"
@@ -189,7 +196,8 @@ class Workflow:
                 raise ValueError("Plan parameters outside their supported ranges.")
             self.plan = {
                 "training_percent": training_percent,
-                "exclude_outliers": exclude_outliers,
+                "detect_outliers": self.detect_outliers,
+                "exclude_outliers": self.detect_outliers and exclude_outliers,
                 "parameters": {
                     "gaussian_nb": {"var_smoothing": nb_smoothing},
                     "decision_tree": {"max_depth": tree_depth or None},
@@ -238,6 +246,7 @@ class Workflow:
                     stage=stage,
                     reason=reason,
                 )
+                self.skip_disabled_detection()
                 if self.status == "awaiting_outlier_approval":
                     return "Paused. Use final_answer to ask for human approval before exclusion."
                 return f"Accepted {stage}. Next eligible stage: {self.next_stage()}."
@@ -258,6 +267,15 @@ class Workflow:
             [submit_plan, delegate, review_stage],
             22,
         )
+
+    def skip_disabled_detection(self) -> None:
+        if (
+            not self.plan.get("detect_outliers", True)
+            and self.next_stage() == "detect_outliers"
+        ):
+            reason = "Outlier detection was disabled in the approved plan."
+            self.reports["detect_outliers"] = {"skipped": True, "reason": reason}
+            self.record("stage_skipped", stage="detect_outliers", reason=reason)
 
     def next_stage(self) -> str | None:
         return next(
@@ -360,7 +378,9 @@ class Workflow:
             "from the nested parameters object. Use tree_depth=0 for null. "
             "If a request cannot be expressed, explain without submitting a plan. "
             "After submitting, summarize and ask for plan approval with final_answer. "
-            "Say that any outlier exclusion will require a separate later decision. "
+            f"Outlier detection is set by the operator: {self.detect_outliers}. "
+            "If disabled, send exclude_outliers=false and explain that the stage will be skipped. "
+            "If exclusion is requested, explain the separate approval. "
             f"Defaults: {json.dumps(defaults)}\nUser request: {request}",
         )
         if result is None:
@@ -375,14 +395,7 @@ class Workflow:
         return self.summary
 
     def decide_plan(self, approved: bool) -> None:
-        """
-        when user approve/decline the plan, backend calls this method decide_plan(), if approved, then status
-         is running, and it creates a StageTools instance and use previous train/holdout partition and featrues
-         if previous run is compatible and mark the first four stages as accepted, then if exclude_outliers
-         is true and detect_outliers tool report has flagged rows, then status is awaiting_outlier_approval,
-         then the function exits.
-
-        """
+        """Apply the operator's decision and reuse compatible preparation after approval."""
         if self.status != "awaiting_plan_approval" or type(approved) is not bool:
             raise ValueError("No pending plan approval or invalid decision.")
 
@@ -400,26 +413,32 @@ class Workflow:
             and self.matches_source(previous)
         ):
             self.tools.reuse_prepared(previous.tools)
-            for stage, _ in STAGES[:4]:
+            for stage, _ in STAGES[:3]:
                 self.reports[stage] = previous.reports[stage]
-                if stage == "detect_outliers":
-                    self.reports[stage] = previous.reports[stage] | {
-                        "file": str(previous.output / "outlier_proposal.csv"),
-                    }
-                self.record(
-                    "stage_reused",
-                    stage=stage,
-                    parent=str(previous.output),
-                )
+                self.record("stage_reused", stage=stage, parent=str(previous.output))
+
+            self.skip_disabled_detection()
+            detection = previous.reports.get("detect_outliers")
             if (
-                self.plan["exclude_outliers"]
-                and self.reports["detect_outliers"]["flagged"]
+                self.plan["detect_outliers"]
+                and detection
+                and not detection.get("skipped")
             ):
-                self.status = "awaiting_outlier_approval"
+                proposal = Path(detection.get("file", "outlier_proposal.csv"))
+                if not proposal.is_absolute():
+                    proposal = previous.output / proposal
+                self.reports["detect_outliers"] = detection | {
+                    "file": str(proposal.resolve())
+                }
                 self.record(
-                    "outlier_approval_required",
-                    report=self.reports["detect_outliers"],
+                    "stage_reused", stage="detect_outliers", parent=str(previous.output)
                 )
+                if self.plan["exclude_outliers"] and detection["flagged"]:
+                    self.status = "awaiting_outlier_approval"
+                    self.record(
+                        "outlier_approval_required",
+                        report=self.reports["detect_outliers"],
+                    )
 
     # a helper to compare hashes to ensure we re working on the same unchanged dataset
     def matches_source(self, previous: "Workflow") -> bool:
@@ -448,7 +467,9 @@ class Workflow:
             raise ValueError("Execution requires an approved, runnable plan.")
         result = self.consult_main(
             f"Follow the approved plan: {json.dumps(self.plan)}. "
-            f"Eligible stages in dependency order: {', '.join(name for name, _ in STAGES)}. "
+            "Order remaining stages by their dependencies. "
+            f"Stages in dependency order: {', '.join(name for name, _ in STAGES if name not in self.reports)}. "
+            "When detection is disabled, never delegate detect_outliers. Python records the skip. "
             f"Accepted reports: {json.dumps(self.reports)}. "
             f"Next eligible stage: {self.next_stage()}. "
             f"Human outlier decision, if supplied: {self.outlier_decision}. "

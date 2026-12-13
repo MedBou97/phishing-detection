@@ -68,7 +68,7 @@ class RunService:
             queued = self.active.difference(path.name for path in folders)
         return [self.snapshot(run_id) for run_id in sorted(queued)] + persisted
 
-    def start(self, request: str, parent_run: str | None) -> str:
+    def start(self, request: str, parent_run: str | None, detect_outliers: bool | None = None) -> str:
         with self.lock:
             parent = None
             if parent_run is not None:
@@ -83,13 +83,13 @@ class RunService:
                         409, "Follow-ups require a completed run in this API session."
                     )
             run_id = f"workflow-{uuid4().hex[:12]}"
-            self.queue(run_id, lambda: self.plan(run_id, request, parent))
+            self.queue(run_id, lambda: self.plan(run_id, request, parent, detect_outliers))
         return run_id
 
-    def plan(self, run_id: str, request: str, parent: Workflow | None) -> None:
+    def plan(self, run_id: str, request: str, parent: Workflow | None, detect_outliers: bool | None) -> None:
         if self.provider is None:
             self.provider = self.provider_factory()
-        workflow = Workflow(self.provider, self.source, self.path(run_id), parent)
+        workflow = Workflow(self.provider, self.source, self.path(run_id), parent, detect_outliers=detect_outliers)
         with self.lock:
             self.runs[run_id] = workflow
         workflow.propose(request)
